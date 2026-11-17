@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import tempfile
@@ -6,9 +7,11 @@ import zipfile
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, send_file, url_for
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.auth.routes import csrf_token, login_required, require_csrf
+from app.clients.deletion import remove_private_files
+from app.certificates.deletion import build_zip_without_certificate
 from app.certificates.names import batch_filename, certificate_filename
 from app.certificates.render import render_certificate
 from app.models import Certificate, Client, Event, GenerationBatch, Participant, PdfTemplate, TemplateVersion
@@ -163,6 +166,126 @@ def batch_detail(batch_id):
                           .order_by(Certificate.id)).all()
     return render_template("certificates/batch.html", batch=batch, event=event, client=client,
                            version=version, rows=rows)
+
+
+@certificates_bp.get("/batches/<int:batch_id>/delete")
+@login_required
+def confirm_delete_batch(batch_id):
+    with current_app.extensions["db_sessionmaker"]() as db:
+        batch = db.get(GenerationBatch, batch_id)
+        if batch is None:
+            abort(404)
+        event = db.get(Event, batch.event_id)
+        client = db.get(Client, event.client_id)
+        certificate_count = db.scalar(select(func.count()).select_from(Certificate)
+                                      .where(Certificate.batch_id == batch_id))
+    return render_template("certificates/confirm_delete_batch.html", batch=batch, event=event,
+                           client=client, certificate_count=certificate_count, csrf_token=csrf_token())
+
+
+@certificates_bp.post("/batches/<int:batch_id>/delete")
+@login_required
+def delete_batch(batch_id):
+    require_csrf()
+    if request.form.get("confirm") != "yes":
+        abort(400, description="Confirme a exclusão do lote.")
+    with current_app.extensions["db_sessionmaker"]() as db:
+        batch = db.get(GenerationBatch, batch_id)
+        if batch is None:
+            abort(404)
+        event = db.get(Event, batch.event_id)
+        client_id = event.client_id
+        db.execute(delete(Certificate).where(Certificate.batch_id == batch_id))
+        db.delete(batch)
+        db.commit()
+    remove_private_files(current_app.config["PRIVATE_STORAGE_DIR"], [batch_id], [])
+    return redirect(url_for("certificates.index", client_id=client_id))
+
+
+@certificates_bp.get("/certificates/<int:certificate_id>/delete")
+@login_required
+def confirm_delete_certificate(certificate_id):
+    with current_app.extensions["db_sessionmaker"]() as db:
+        certificate = db.get(Certificate, certificate_id)
+        if certificate is None:
+            abort(404)
+        participant = db.get(Participant, certificate.participant_id)
+        batch = db.get(GenerationBatch, certificate.batch_id)
+        event = db.get(Event, batch.event_id)
+        total = db.scalar(select(func.count()).select_from(Certificate)
+                          .where(Certificate.batch_id == batch.id))
+    return render_template("certificates/confirm_delete_certificate.html", certificate=certificate,
+                           participant=participant, batch=batch, event=event, last_in_batch=total == 1,
+                           csrf_token=csrf_token())
+
+
+@certificates_bp.post("/certificates/<int:certificate_id>/delete")
+@login_required
+def delete_certificate(certificate_id):
+    require_csrf()
+    if request.form.get("confirm") != "yes":
+        abort(400, description="Confirme a exclusão do certificado.")
+    temporary_zip = None
+    with current_app.extensions["db_sessionmaker"]() as db:
+        certificate = db.get(Certificate, certificate_id)
+        if certificate is None:
+            abort(404)
+        batch = db.get(GenerationBatch, certificate.batch_id)
+        event = db.get(Event, batch.event_id)
+        remaining = db.execute(select(Certificate, Participant)
+                               .join(Participant, Participant.id == Certificate.participant_id)
+                               .where(Certificate.batch_id == batch.id, Certificate.id != certificate_id)
+                               .order_by(Certificate.id)).all()
+        remaining_success = [(item, person) for item, person in remaining if item.status == "completed"]
+        storage = _storage().resolve()
+        batch_dir = (storage / "generated" / str(batch.id)).resolve()
+        if not batch_dir.is_relative_to(storage):
+            abort(500, description="Caminho do lote fora do armazenamento privado.")
+        pdf_path = (storage / certificate.file_key).resolve() if certificate.file_key else None
+        zip_path = (storage / batch.zip_file_key).resolve() if batch.zip_file_key else None
+        if pdf_path and (pdf_path.parent != batch_dir or pdf_path.suffix != ".pdf"):
+            abort(500, description="Caminho do certificado inválido.")
+        if zip_path and (zip_path.parent != batch_dir or zip_path.name != "certificados.zip"):
+            abort(500, description="Caminho do ZIP inválido.")
+        if certificate.status == "completed" and zip_path and remaining_success:
+            if not zip_path.is_file():
+                abort(404, description="O ZIP do lote não foi encontrado.")
+            try:
+                temporary_zip = build_zip_without_certificate(zip_path, remaining_success, event.title)
+            except ValueError as exc:
+                abort(500, description=str(exc))
+        try:
+            db.delete(certificate)
+            if remaining:
+                batch.success_count = len(remaining_success)
+                batch.error_count = len(remaining) - len(remaining_success)
+                batch.status = ("completed_with_errors" if batch.success_count and batch.error_count
+                                else "completed" if batch.success_count else "failed")
+                if not remaining_success:
+                    batch.zip_file_key = None
+            else:
+                db.delete(batch)
+            db.commit()
+        except Exception:
+            if temporary_zip:
+                temporary_zip.unlink(missing_ok=True)
+            raise
+        batch_id = batch.id
+        client_id = event.client_id
+    try:
+        if not remaining:
+            remove_private_files(current_app.config["PRIVATE_STORAGE_DIR"], [batch_id], [])
+            return redirect(url_for("certificates.index", client_id=client_id))
+        if temporary_zip:
+            os.replace(temporary_zip, zip_path)
+        elif zip_path and not remaining_success:
+            zip_path.unlink(missing_ok=True)
+        if pdf_path:
+            pdf_path.unlink(missing_ok=True)
+    finally:
+        if temporary_zip:
+            temporary_zip.unlink(missing_ok=True)
+    return redirect(url_for("certificates.batch_detail", batch_id=batch_id))
 
 
 @certificates_bp.get("/batches/<int:batch_id>/zip")

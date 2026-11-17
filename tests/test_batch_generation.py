@@ -10,6 +10,7 @@ from reportlab.pdfgen import canvas
 
 from app import create_app
 from app.auth.service import create_admin
+from app.models import Certificate, Event, GenerationBatch, Participant, PdfTemplate, TemplateVersion
 
 
 def sample_pdf():
@@ -131,6 +132,8 @@ class BatchGenerationTests(unittest.TestCase):
         self.assertIn(b"Outro cliente", page.data)
         self.assertIn(b"Lote 1", page.data)
         self.assertIn(b"/batches/1/zip", page.data)
+        self.assertIn(b"/events/1/delete", page.data)
+        self.assertIn(b"/events/2/delete", page.data)
 
         filtered = self.client.get("/certificates?client_id=1")
         self.assertIn(b"FIEP", filtered.data)
@@ -138,6 +141,86 @@ class BatchGenerationTests(unittest.TestCase):
         self.assertNotIn(b"Webinar 2", filtered.data)
         self.assertEqual(self.client.get("/certificates?client_id=999").status_code, 404)
         self.assertEqual(self.client.get("/certificates?client_id=invalid").status_code, 400)
+
+    def test_batch_deletion_removes_its_files_and_certificates_only(self):
+        self.import_people("Nome,Sobrenome\nMaria,Silva\n")
+        self.assertEqual(self.generate("first").status_code, 302)
+        self.assertEqual(self.generate("second").status_code, 302)
+        storage = Path(self.app.config["PRIVATE_STORAGE_DIR"])
+        self.assertTrue((storage / "generated/1").is_dir())
+        self.assertTrue((storage / "generated/2").is_dir())
+        listing = self.client.get("/certificates")
+        self.assertIn(b"/batches/1/delete", listing.data)
+        confirmation = self.client.get("/batches/1/delete")
+        self.assertIn(b"1 certificado(s)", confirmation.data)
+        self.assertEqual(self.client.post("/batches/1/delete", data={"confirm": "yes"}).status_code, 400)
+        self.assertEqual(self.client.post("/batches/1/delete", data={"csrf_token": self.token}).status_code, 400)
+
+        response = self.client.post("/batches/1/delete", data={"confirm": "yes", "csrf_token": self.token})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse((storage / "generated/1").exists())
+        self.assertTrue((storage / "generated/2").is_dir())
+        self.assertEqual(self.client.get("/batches/1").status_code, 404)
+        self.assertEqual(self.client.get("/batches/1/zip").status_code, 404)
+        self.assertEqual(self.client.get("/certificates/1/pdf").status_code, 404)
+        self.assertEqual(self.client.get("/batches/2").status_code, 200)
+        with self.app.extensions["db_sessionmaker"]() as db:
+            self.assertIsNotNone(db.get(Event, 1))
+            self.assertIsNotNone(db.get(Participant, 1))
+            self.assertIsNotNone(db.get(PdfTemplate, 1))
+            self.assertIsNotNone(db.get(TemplateVersion, 1))
+
+    def test_individual_certificate_deletion_updates_zip_and_removes_empty_batch(self):
+        self.import_people("Nome,Sobrenome\nMaria,Silva\nJose,Pedro\n")
+        self.generate()
+        storage = Path(self.app.config["PRIVATE_STORAGE_DIR"])
+        with self.app.extensions["db_sessionmaker"]() as db:
+            pdf_key = db.get(Certificate, 1).file_key
+        self.assertIn(b"Maria Silva", self.client.get("/certificates/1/delete").data)
+        self.assertEqual(self.client.post("/certificates/1/delete", data={"confirm": "yes"}).status_code, 400)
+        self.assertEqual(self.client.post("/certificates/1/delete", data={"csrf_token": self.token}).status_code, 400)
+        response = self.client.post("/certificates/1/delete", data={
+            "confirm": "yes", "csrf_token": self.token,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse((storage / pdf_key).exists())
+        self.assertEqual(self.client.get("/certificates/1/pdf").status_code, 404)
+        zip_response = self.client.get("/batches/1/zip")
+        with zipfile.ZipFile(io.BytesIO(zip_response.data)) as archive:
+            self.assertEqual(archive.namelist(), ["certificado-ga4-jose-pedro-2.pdf"])
+        zip_response.close()
+        with zipfile.ZipFile(storage / "generated/1/certificados.zip") as archive:
+            self.assertEqual(archive.namelist(), ["certificado-ga4-jose-pedro-2.pdf"])
+        with self.app.extensions["db_sessionmaker"]() as db:
+            self.assertEqual(db.get(GenerationBatch, 1).success_count, 1)
+
+        last_page = self.client.get("/certificates/2/delete")
+        self.assertIn(b"lote inteiro", last_page.data)
+        self.assertEqual(self.client.post("/certificates/2/delete", data={
+            "confirm": "yes", "csrf_token": self.token,
+        }).status_code, 302)
+        self.assertEqual(self.client.get("/batches/1").status_code, 404)
+        self.assertFalse((storage / "generated/1").exists())
+        with self.app.extensions["db_sessionmaker"]() as db:
+            self.assertIsNotNone(db.get(Participant, 1))
+            self.assertIsNotNone(db.get(Participant, 2))
+            self.assertIsNotNone(db.get(Event, 1))
+
+    def test_individual_deletion_rebuilds_an_older_zip(self):
+        self.import_people("Nome,Sobrenome\nMaria,Silva\nJose,Pedro\n")
+        self.generate()
+        path = Path(self.app.config["PRIVATE_STORAGE_DIR"]) / "generated/1/certificados.zip"
+        with zipfile.ZipFile(path) as original:
+            content = [original.read(name) for name in original.namelist()]
+        with zipfile.ZipFile(path, "w") as legacy:
+            for participant_id, pdf_data in enumerate(content, start=1):
+                legacy.writestr(f"certificado-{participant_id}.pdf", pdf_data)
+        self.assertEqual(self.client.post("/certificates/1/delete", data={
+            "confirm": "yes", "csrf_token": self.token,
+        }).status_code, 302)
+        with zipfile.ZipFile(path) as updated:
+            self.assertEqual(updated.namelist(), ["certificado-ga4-jose-pedro-2.pdf"])
+            self.assertIsNone(updated.testzip())
 
     def test_repeated_submission_does_not_create_second_batch(self):
         self.import_people("Nome,Sobrenome\nMaria,Silva\n")
@@ -156,6 +239,13 @@ class BatchGenerationTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(zipped.data)) as archive:
             self.assertEqual(len(archive.namelist()), 1)
         zipped.close()
+        self.assertEqual(self.client.post("/certificates/2/delete", data={
+            "confirm": "yes", "csrf_token": self.token,
+        }).status_code, 302)
+        self.assertIn(b"0 falhas", self.client.get("/batches/1").data)
+        remaining_zip = self.client.get("/batches/1/zip")
+        self.assertEqual(remaining_zip.status_code, 200)
+        remaining_zip.close()
 
     def test_confirmation_and_downloads_are_protected(self):
         self.import_people("Nome,Sobrenome\nMaria,Silva\n")
@@ -167,6 +257,10 @@ class BatchGenerationTests(unittest.TestCase):
         self.assertEqual(self.client.get("/certificates").status_code, 302)
         self.assertEqual(self.client.get("/batches/1/zip").status_code, 302)
         self.assertEqual(self.client.get("/certificates/1/pdf").status_code, 302)
+        self.assertEqual(self.client.get("/batches/1/delete").status_code, 302)
+        self.assertEqual(self.client.post("/batches/1/delete", data={"confirm": "yes"}).status_code, 302)
+        self.assertEqual(self.client.get("/certificates/1/delete").status_code, 302)
+        self.assertEqual(self.client.post("/certificates/1/delete", data={"confirm": "yes"}).status_code, 302)
 
 
 if __name__ == "__main__":

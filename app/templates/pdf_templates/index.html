@@ -35,7 +35,7 @@
       {% if templates %}
         <ul class="item-list">
           {% for template in templates %}
-            <li><strong>{{ template.name }}</strong> · <a href="{{ url_for('templates_pdf.edit', template_id=template.id) }}">Personalizar nome</a> · {{ template.page_width_pt|round(1) }} × {{ template.page_height_pt|round(1) }} pt · <a href="{{ url_for('templates_pdf.original_pdf', template_id=template.id) }}" target="_blank" rel="noopener">PDF de trabalho</a> · <a href="{{ url_for('templates_pdf.source_pdf', template_id=template.id) }}">PDF enviado</a></li>
+            <li><strong>{{ template.name }}</strong> · <a href="{{ url_for('templates_pdf.edit', template_id=template.id) }}">Personalizar nome</a> · {{ template.page_width_pt|round(1) }} × {{ template.page_height_pt|round(1) }} pt · <a href="{{ url_for('templates_pdf.original_pdf', template_id=template.id) }}" target="_blank" rel="noopener">PDF de trabalho</a> · <a href="{{ url_for('templates_pdf.source_pdf', template_id=template.id) }}">PDF enviado</a> · <a class="danger-link" href="{{ url_for('templates_pdf.confirm_delete', template_id=template.id) }}">Excluir</a></li>
           {% endfor %}
         </ul>
       {% else %}

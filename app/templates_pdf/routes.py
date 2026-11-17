@@ -1,17 +1,19 @@
 import io
+import re
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, send_file, url_for
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 
 from app.auth.routes import csrf_token, login_required, require_csrf
-from app.models import PdfTemplate, TemplateVersion
+from app.models import Client, Event, GenerationBatch, PdfTemplate, TemplateVersion
 from app.templates_pdf.config import validate_fields
 from app.templates_pdf.service import store_template
 from app.certificates.render import render_certificate
 
 
 templates_bp = Blueprint("templates_pdf", __name__)
+_PDF_KEY = re.compile(r"^[0-9a-f]{32}\.pdf$")
 
 
 @templates_bp.get("/downloads/modelo-certificado-template.ai")
@@ -46,6 +48,57 @@ def create():
     except ValueError as exc:
         abort(400, description=str(exc))
     return redirect(url_for("templates_pdf.index", template_id=template_id))
+
+
+def _template_usage(db, template_id):
+    events = db.execute(select(Event, Client).join(Client, Client.id == Event.client_id)
+                        .where(Event.template_id == template_id).order_by(Client.name, Event.title)).all()
+    batches = db.execute(select(GenerationBatch, Event, Client).select_from(GenerationBatch)
+                         .join(TemplateVersion, TemplateVersion.id == GenerationBatch.template_version_id)
+                         .join(Event, Event.id == GenerationBatch.event_id)
+                         .join(Client, Client.id == Event.client_id)
+                         .where(TemplateVersion.template_id == template_id)
+                         .order_by(GenerationBatch.id.desc())).all()
+    return events, batches
+
+
+@templates_bp.get("/templates/<int:template_id>/delete")
+@login_required
+def confirm_delete(template_id):
+    with current_app.extensions["db_sessionmaker"]() as db:
+        template = db.get(PdfTemplate, template_id)
+        if template is None:
+            abort(404)
+        events, batches = _template_usage(db, template_id)
+    return render_template("pdf_templates/confirm_delete.html", template=template, events=events,
+                           batches=batches, csrf_token=csrf_token())
+
+
+@templates_bp.post("/templates/<int:template_id>/delete")
+@login_required
+def delete_template(template_id):
+    require_csrf()
+    if request.form.get("confirm") != "yes":
+        abort(400, description="Confirme a exclusão do template.")
+    with current_app.extensions["db_sessionmaker"]() as db:
+        template = db.get(PdfTemplate, template_id)
+        if template is None:
+            abort(404)
+        _, batches = _template_usage(db, template_id)
+        if batches:
+            abort(409, description="Exclua os lotes que usam este template antes de removê-lo.")
+        if not _PDF_KEY.fullmatch(template.file_key):
+            abort(500, description="Caminho do template inválido.")
+        storage = Path(current_app.config["PRIVATE_STORAGE_DIR"]).resolve()
+        working_path = storage / template.file_key
+        source_path = storage / template.file_key.replace(".pdf", ".source.pdf")
+        db.execute(update(Event).where(Event.template_id == template_id).values(template_id=None))
+        db.execute(delete(TemplateVersion).where(TemplateVersion.template_id == template_id))
+        db.delete(template)
+        db.commit()
+    working_path.unlink(missing_ok=True)
+    source_path.unlink(missing_ok=True)
+    return redirect(url_for("templates_pdf.index"))
 
 
 @templates_bp.get("/templates/<int:template_id>/pdf")

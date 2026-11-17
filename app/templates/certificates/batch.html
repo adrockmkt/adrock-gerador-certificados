@@ -13,9 +13,10 @@
     <p><a href="{{ url_for('certificates.index', client_id=client.id) }}">{{ client.name }}</a> · {{ event.title }}</p>
     <p>Template versão {{ version.number }} · {{ batch.success_count }} certificados gerados · {{ batch.error_count }} falhas</p>
     {% if batch.zip_file_key %}<p><a class="action-link" href="{{ url_for('certificates.download_zip', batch_id=batch.id) }}">Baixar ZIP</a></p>{% endif %}
+    <p><a class="danger-link" href="{{ url_for('certificates.confirm_delete_batch', batch_id=batch.id) }}">Excluir lote e certificados</a></p>
     <section class="panel"><h2>Resultados</h2><ul>
       {% for certificate, participant in rows %}
-        <li>{{ participant.first_name }} {{ participant.last_name }} — {% if certificate.status == 'completed' %}<a href="{{ url_for('certificates.download_certificate', certificate_id=certificate.id) }}">Baixar PDF</a>{% else %}Falha: {{ certificate.error }}{% endif %}</li>
+        <li>{{ participant.first_name }} {{ participant.last_name }} — {% if certificate.status == 'completed' %}<a href="{{ url_for('certificates.download_certificate', certificate_id=certificate.id) }}">Baixar PDF</a>{% else %}Falha: {{ certificate.error }}{% endif %} · <a class="danger-link" href="{{ url_for('certificates.confirm_delete_certificate', certificate_id=certificate.id) }}">Excluir</a></li>
       {% endfor %}
     </ul></section>
   </main>

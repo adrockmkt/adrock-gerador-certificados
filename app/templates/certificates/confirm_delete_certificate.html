@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Excluir certificado · Ad Rock Certificates</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  {% include 'partials/header.html' %}
+  <main class="dashboard">
+    <h1>Excluir certificado</h1>
+    <section class="panel">
+      <p><strong>Participante:</strong> {{ participant.first_name }} {{ participant.last_name }}</p>
+      <p><strong>Evento:</strong> {{ event.title }} · <strong>Lote:</strong> {{ batch.id }}</p>
+      {% if certificate.status == 'completed' %}
+        <p>O registro e o PDF deste certificado serão excluídos. O ZIP do lote será atualizado sem este participante.</p>
+      {% else %}
+        <p>O registro da falha deste participante será excluído do lote.</p>
+      {% endif %}
+      {% if last_in_batch %}<p>Como este é o último registro, o lote inteiro também será removido.</p>{% endif %}
+      <form method="post" action="{{ url_for('certificates.delete_certificate', certificate_id=certificate.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="confirm-label"><input type="checkbox" name="confirm" value="yes" required> Entendi que esta exclusão é permanente.</label>
+        <button class="danger-button" type="submit">Excluir certificado</button>
+      </form>
+      <p class="muted small">Backups anteriores ainda podem conter esse arquivo até a expiração das cópias.</p>
+      <p><a href="{{ url_for('certificates.batch_detail', batch_id=batch.id) }}">Cancelar e voltar</a></p>
+    </section>
+  </main>
+</body>
+</html>

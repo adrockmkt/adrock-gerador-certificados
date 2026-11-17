@@ -6,7 +6,7 @@ A interface segue a linguagem visual **Ad Rock Console UI** do projeto organizac
 
 ## Estado atual
 
-O fluxo está implementado: login, clientes e eventos, upload privado de template, editor visual, prévia PDF, importação CSV com revisão e geração de lotes. O PDF real da FIEP foi recebido e usado na conferência visual local. Há 54 testes automatizados. A aplicação está publicada em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
+O fluxo está implementado: login, clientes e eventos, upload privado de template, editor visual, prévia PDF, importação CSV com revisão e geração de lotes. O PDF real da FIEP foi recebido e usado na conferência visual local. Há 61 testes automatizados. A aplicação está publicada em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
 
 ## Instalação local
 
@@ -37,6 +37,8 @@ O SQLite fica em `instance/certificates.sqlite3` e os arquivos privados em `inst
 
 O menu **Certificados** reúne eventos e lotes, com filtro por cliente, links para os PDFs individuais e download do ZIP. Os nomes dos PDFs baixados incluem o evento e o participante; nomes duplicados recebem IDs distintos. ZIPs de lotes antigos têm os nomes internos ajustados no download.
 
+Na lista de templates, **Excluir** remove o PDF e suas configurações após confirmação; se houver lotes que usaram uma versão desse template, a exclusão é bloqueada até que esses lotes sejam removidos. Eventos associados ficam sem template, mas permanecem cadastrados. Na página de certificados, é possível excluir um evento, um lote inteiro ou um certificado individual. Excluir um certificado atualiza o ZIP do lote; se ele era o último registro, o lote também é removido. Excluir lote ou certificado preserva eventos e participantes.
+
 Nas páginas de cliente e evento é possível alterar o nome ou abrir a confirmação de exclusão. Excluir um evento remove suas importações, participantes, lotes, certificados e arquivos CSV/PDF/ZIP gerados. Excluir um cliente faz isso para todos os seus eventos. Templates PDF permanecem no catálogo, pois podem ser reutilizados por outros eventos. Backups anteriores ainda podem conter os dados até sua expiração.
 
 O limite atual é 5 MB por upload, 500 linhas de dados por CSV e 500 participantes por lote. Templates com rotação de página são recusados até que o editor suporte essa geometria. Estão disponíveis Helvetica Regular e as famílias abertas Montserrat, Lato e Poppins em Regular e Semibold. As licenças OFL ficam junto aos arquivos de fonte. O tamanho de fonte é reduzido até o mínimo configurado quando necessário.
@@ -48,6 +50,8 @@ PDFs horizontais de proporção A4 exportados em tamanho muito pequeno são ampl
 ## Segurança e operação
 
 Todos os documentos e dados ficam atrás de login. Há proteção CSRF, hash de senha, limitação de tentativas de login, cookie de sessão protegido e cabeçalhos de segurança. PDFs e CSVs não são servidos por `static/`. O CSV original é removido após confirmação; participantes e certificados emitidos permanecem até exclusão administrativa conforme a política de retenção que ainda será definida.
+
+As exclusões de arquivos e registros não formam uma transação única entre SQLite e o sistema de arquivos. Se a limpeza dos arquivos falhar depois da alteração no banco, podem restar arquivos privados órfãos que exigem verificação operacional. Backups anteriores também podem conservar cópias até sua expiração.
 
 Para produção, configure `SESSION_COOKIE_SECURE=1`, HTTPS no proxy, `TRUSTED_HOSTS`, um `SECRET_KEY` persistente, permissões restritas em `instance/` ou no diretório privado e backups consistentes do banco e dos PDFs. Execute com um servidor WSGI, como Gunicorn, instalado com `pip install -e '.[production]'`. **Não use `flask run` em produção.** O app cria as tabelas iniciais automaticamente em uma instalação vazia; alterações futuras do esquema exigirão migrações versionadas. Antes do deploy, teste backup/restauração, desempenho com arquivos reais e a política de retenção. Veja [prontidão de produção](docs/production-readiness.md).
 

@@ -26,6 +26,7 @@
           {% for event, batches in events %}
             <div class="archive-event">
               <h3>{{ event.title }}</h3>
+              <p class="small"><a href="{{ url_for('clients.event_detail', event_id=event.id) }}">Gerenciar evento</a> · <a class="danger-link" href="{{ url_for('clients.confirm_delete_event', event_id=event.id) }}">Excluir evento</a></p>
               {% if batches %}
                 <ul class="item-list">
                   {% for batch in batches %}
@@ -33,6 +34,7 @@
                       <a href="{{ url_for('certificates.batch_detail', batch_id=batch.id) }}">Lote {{ batch.id }}</a>
                       · {{ batch.success_count }} certificado(s) · {{ batch.error_count }} falha(s)
                       {% if batch.zip_file_key %}· <a href="{{ url_for('certificates.download_zip', batch_id=batch.id) }}">Baixar ZIP</a>{% endif %}
+                      · <a class="danger-link" href="{{ url_for('certificates.confirm_delete_batch', batch_id=batch.id) }}">Excluir lote</a>
                     </li>
                   {% endfor %}
                 </ul>

@@ -25,6 +25,7 @@ Permitir que um administrador da Ad Rock produza certificados PDF personalizados
 - Nomes de arquivos baixados incluem o evento e o participante e são seguros para sistemas de arquivos e ZIPs. O catálogo de certificados exige login e permite filtrar lotes por cliente.
 - Apenas um administrador operacional é necessário no MVP; todas as rotas sensíveis exigem autenticação.
 - A exclusão de um evento remove suas importações, participantes, lotes e certificados, inclusive CSV pendente, PDFs e ZIPs gerados. A exclusão de um cliente aplica a mesma regra a todos os seus eventos. Templates PDF são globais e permanecem disponíveis para reutilização.
+- Um template só pode ser excluído se nenhuma versão sua for usada por um lote; eventos associados são desassociados. Certificados individuais e lotes podem ser excluídos com confirmação; excluir um certificado atualiza o ZIP, e excluir o último registro remove o lote.
 
 ## Restrições
 
