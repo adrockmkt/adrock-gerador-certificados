@@ -6,7 +6,7 @@ A interface segue a linguagem visual **Ad Rock Console UI** do projeto organizac
 
 ## Estado atual
 
-O fluxo está implementado: login, clientes e eventos, upload privado de template, editor visual, prévia PDF, importação CSV com revisão e geração de lotes. O PDF real da FIEP foi recebido e usado na conferência visual local. Há 61 testes automatizados. A aplicação está publicada em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
+O fluxo está implementado: login, clientes e eventos, upload privado de template, editor visual, prévia PDF, importação CSV com revisão e geração de lotes. O PDF real da FIEP foi recebido e usado na conferência visual local. Há 63 testes automatizados. A aplicação está publicada em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
 
 ## Instalação local
 
@@ -45,7 +45,7 @@ O limite atual é 5 MB por upload, 500 linhas de dados por CSV e 500 participant
 
 Na página **Templates PDF**, o modelo do certificado em Illustrator (.ai) fica disponível para download como referência de design. O sistema usa o PDF enviado na emissão; o arquivo `.ai` não substitui essa etapa.
 
-PDFs horizontais de proporção A4 exportados em tamanho muito pequeno são ampliados para A4 horizontal no arquivo de trabalho. O arquivo enviado permanece guardado e pode ser baixado pela lista de templates. Para qualidade de impressão, prefira exportar o original diretamente em A4 com imagens em boa resolução.
+PDFs horizontais de proporção A4 exportados em tamanho muito pequeno ou grande são ajustados para A4 horizontal no arquivo de trabalho. O arquivo enviado permanece guardado e pode ser baixado pela lista de templates. A página não pode ter rotação definida. Para qualidade de impressão, prefira exportar o original diretamente em A4 com imagens em boa resolução.
 
 ## Segurança e operação
 

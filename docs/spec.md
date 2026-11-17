@@ -30,6 +30,7 @@ Permitir que um administrador da Ad Rock produza certificados PDF personalizados
 ## Restrições
 
 - PDFs de uma página no MVP.
+- PDFs A4 horizontais com dimensões fora do tamanho de impressão são normalizados para A4 na cópia de trabalho, preservando o arquivo enviado.
 - Fontes incluídas no MVP: Helvetica Regular, Montserrat, Lato e Poppins (estas três em Regular e Semibold). Avenir Next exige uma licença específica para disponibilização no servidor.
 - CSV manual; sem integração direta com Google Sheets.
 - Sem envio de e-mail, QR Code, assinatura digital, LMS, cobrança, SaaS ou acesso público a certificados.

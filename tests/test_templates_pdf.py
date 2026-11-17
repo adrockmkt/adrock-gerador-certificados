@@ -49,6 +49,24 @@ class TemplateUploadTests(unittest.TestCase):
         working.close()
         source.close()
 
+    def test_large_landscape_a_series_pdf_is_scaled_and_original_retained(self):
+        original = make_pdf(pagesize=(3508, 2480))
+        self.assertEqual(self.upload(original).status_code, 302)
+        working = self.client.get("/templates/1/pdf")
+        source = self.client.get("/templates/1/source")
+        page = PdfReader(io.BytesIO(working.data)).pages[0]
+        self.assertAlmostEqual(float(page.mediabox.width), 841.89, places=1)
+        self.assertAlmostEqual(float(page.mediabox.height), 595.28, places=1)
+        self.assertIn("Original 1", page.extract_text())
+        self.assertEqual(source.data, original)
+        working.close()
+        source.close()
+
+    def test_large_pdf_with_other_proportions_gives_specific_error(self):
+        response = self.upload(make_pdf(pagesize=(3508, 2000)))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("proporção A4 horizontal".encode(), response.data)
+
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         root = Path(self.temp_dir.name)

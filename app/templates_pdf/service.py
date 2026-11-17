@@ -1,5 +1,6 @@
 import hashlib
 import io
+import math
 import uuid
 from pathlib import Path
 
@@ -29,8 +30,11 @@ def store_template(app, name, uploaded):
         width = float(page.mediabox.width)
         height = float(page.mediabox.height)
         rotation = int(page.get("/Rotate", 0)) % 360
-        if not (50 <= width <= 2000 and 50 <= height <= 2000) or rotation != 0:
-            raise ValueError("Dimensões ou rotação do PDF não suportadas.")
+        if rotation != 0:
+            raise ValueError("O PDF tem rotação de página. Exporte novamente sem rotação.")
+        if not (math.isfinite(width) and math.isfinite(height)
+                and 50 <= width <= 10000 and 50 <= height <= 10000):
+            raise ValueError("Dimensões do PDF fora do intervalo suportado (50 a 10.000 pt por lado).")
     except (PdfReadError, KeyError, TypeError, ValueError) as exc:
         if isinstance(exc, ValueError):
             raise
@@ -38,10 +42,10 @@ def store_template(app, name, uploaded):
 
     working_data = data
     normalized = False
-    if width < 300 or height < 200:
+    if width < 300 or height < 200 or width > 2000 or height > 2000:
         target_width, target_height = landscape(A4)
         if abs(width / height - target_width / target_height) > 0.03:
-            raise ValueError("PDF muito pequeno. Exporte novamente em A4 horizontal.")
+            raise ValueError("O PDF precisa estar na proporção A4 horizontal para ajustar o tamanho. Exporte novamente em A4 horizontal.")
         writer = PdfWriter()
         writer.add_page(page)
         writer.pages[0].scale_to(target_width, target_height)
