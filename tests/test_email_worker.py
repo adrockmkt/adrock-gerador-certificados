@@ -218,6 +218,41 @@ class SmtpTransportTests(unittest.TestCase):
         return dict(EMAIL_SMTP_HOST='smtp.example.com', EMAIL_SMTP_PORT=587, EMAIL_SMTP_SECURITY='starttls',
                     EMAIL_SMTP_USERNAME='test-user', EMAIL_SMTP_PASSWORD='test-only', EMAIL_SMTP_TIMEOUT=10)
 
+    def test_explicit_login_challenge_authenticates_before_sending(self):
+        from email.message import EmailMessage
+        from app.email_dispatches.transport import SmtpTransport
+        message = EmailMessage()
+        message['From'], message['To'] = 'sender@example.com', 'ana@example.com'
+        message.set_content('Teste')
+        class Server:
+            esmtp_features = {'auth': 'LOGIN PLAIN'}
+            authenticated = False
+            def ehlo(self):
+                pass
+            def ehlo_or_helo_if_needed(self):
+                pass
+            def starttls(self, *, context):
+                pass
+            def login(self, *args):
+                raise AssertionError('Automatic authentication should not be used')
+            def auth_login(self, challenge=None):
+                return 'test-only'
+            def auth(self, mechanism, callback, *, initial_response_ok):
+                if mechanism != 'LOGIN' or initial_response_ok or self.user != 'test-user' or self.password != 'test-only':
+                    raise AssertionError('Incorrect challenge authentication')
+                self.authenticated = True
+                return 235, b'OK'
+            def send_message(self, message, **kwargs):
+                if not self.authenticated:
+                    raise AssertionError('Message submitted before authentication')
+                return {}
+            def quit(self):
+                pass
+        config = self.settings()
+        config['EMAIL_SMTP_AUTH_METHOD'] = 'login'
+        with patch('app.email_dispatches.transport.smtplib.SMTP', return_value=Server()):
+            SmtpTransport(config).send(message)
+
     def test_tls_connection_success_remains_success_if_quit_disconnects(self):
         from email.message import EmailMessage
         from app.email_dispatches.transport import SmtpTransport

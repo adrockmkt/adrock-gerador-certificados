@@ -6,7 +6,7 @@ A interface segue a linguagem visual **Ad Rock Console UI** do projeto organizac
 
 ## Estado atual
 
-O fluxo inclui login, clientes e eventos, templates e editor PDF, importação CSV, geração de certificados, modelos HTML e fila de e-mails (simulada por padrão). Há 114 testes automatizados, incluindo lote sintético de 500, restauração isolada e atualização com rollback. O estado de implantação e as pendências de homologação estão em [docs/release-validation.md](docs/release-validation.md). A instalação DigitalOcean fica em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
+O fluxo inclui login, clientes e eventos, templates e editor PDF, importação CSV, geração de certificados, modelos HTML e fila de e-mails (simulada por padrão). Há 115 testes automatizados, incluindo lote sintético de 500, restauração isolada e atualização com rollback. O estado de implantação e as pendências de homologação estão em [docs/release-validation.md](docs/release-validation.md). A instalação DigitalOcean fica em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
 
 ## Instalação local
 
@@ -99,6 +99,10 @@ TLS (STARTTLS ou TLS direto), credenciais próprias, `EMAIL_TRANSPORT=smtp`,
 `EMAIL_SEND_ENABLED=1` e a opção `--allow-real`. Nunca desative a validação de
 certificado TLS. Não habilite sem autorização e homologação. O limite por minuto
 deve respeitar a cota por segundo; a cota diária deve ser conferida no provedor.
+
+`EMAIL_SMTP_AUTH_METHOD=auto` mantém a seleção normal do servidor. Para o Google
+Workspace desta instalação, o método `login` negocia o desafio LOGIN sem resposta
+inicial embutida. Ele só é usado se anunciado pelo servidor e sempre após TLS.
 Não há consulta automática de cotas via SMTP. Nenhum SMTP real foi acionado no
 desenvolvimento. Tentativas e ações administrativas ficam no histórico privado.
 Remetente, Reply-To e Message-ID são registrados na primeira tentativa e mantidos

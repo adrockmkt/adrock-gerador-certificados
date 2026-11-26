@@ -77,3 +77,18 @@ arquivos. Nenhum dado foi restaurado sobre produção ou perdido.
 Correção do roteiro: espera por HTTP 200, validação de inicialização como certgen
 e reaplicação de permissões também no rollback. Novo teste executa ambos os
 caminhos com falha inicial de conexão e checkout que recria arquivos restritos.
+
+## Segunda implantação e diagnóstico SMTP
+
+A revisão `76f83e0` foi instalada e o login público retornou 200. O teste
+autenticado pelo HTTPS verificou privacidade, login, geração de PDF, download
+individual/ZIP, modelos HTML, revisão, confirmação e cancelamento da fila. Dados
+fictícios removidos. Novo backup restaurado isoladamente: integridade ok e 23
+entradas verificadas; nenhum dado foi restaurado sobre produção.
+
+A credencial Google já configurada autenticou pela máquina local. No servidor,
+TLS/saudação funcionaram, mas a seleção automática de autenticação encerrou a
+conexão antes de DATA. LOGIN com desafio (sem resposta inicial embutida), anunciado
+pelo próprio Google, retornou código 235 no mesmo servidor. Ajuste configurável
+`EMAIL_SMTP_AUTH_METHOD=login`, com teste de regressão antes da implementação.
+Nenhuma senha ou endereço pessoal foi incluído neste repositório.

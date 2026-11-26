@@ -13,7 +13,7 @@ path=Path('/etc/adrock/gerador-certificados.env')
 settings={'EMAIL_TRANSPORT':'simulated','EMAIL_SEND_ENABLED':'0',
  'EMAIL_FROM':data['account'],'EMAIL_REPLY_TO':data['account'],
  'EMAIL_SMTP_HOST':'smtp.gmail.com','EMAIL_SMTP_PORT':'587',
- 'EMAIL_SMTP_SECURITY':'starttls','EMAIL_SMTP_USERNAME':data['account'],
+ 'EMAIL_SMTP_SECURITY':'starttls','EMAIL_SMTP_AUTH_METHOD':'login','EMAIL_SMTP_USERNAME':data['account'],
  'EMAIL_SMTP_PASSWORD':data['password'],'EMAIL_SMTP_TIMEOUT':'30','EMAIL_RATE_PER_MINUTE':'30'}
 lines=[line for line in path.read_text().splitlines() if line.split('=',1)[0] not in settings]
 lines += [key+'='+value for key,value in settings.items()]

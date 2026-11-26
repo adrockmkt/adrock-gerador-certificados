@@ -32,7 +32,9 @@ class SmtpTransport:
         self.username = config.get('EMAIL_SMTP_USERNAME', '')
         self.password = config.get('EMAIL_SMTP_PASSWORD', '')
         self.timeout = int(config.get('EMAIL_SMTP_TIMEOUT', 30))
+        self.auth_method = config.get('EMAIL_SMTP_AUTH_METHOD', 'auto')
         if (not self.host or not 1 <= self.port <= 65535 or self.security not in ('starttls', 'tls')
+                or self.auth_method not in ('auto', 'login')
                 or not self.username or not self.password or not 5 <= self.timeout <= 60):
             raise ValueError('Configure host, porta, autenticação e TLS do SMTP; timeout entre 5 e 60 segundos.')
 
@@ -48,7 +50,14 @@ class SmtpTransport:
                 server.ehlo()
                 server.starttls(context=context)
                 server.ehlo()
-            server.login(self.username, self.password)
+            if self.auth_method == 'login':
+                server.ehlo_or_helo_if_needed()
+                if 'LOGIN' not in server.esmtp_features.get('auth', '').upper().split():
+                    raise smtplib.SMTPNotSupportedError('LOGIN not advertised')
+                server.user, server.password = self.username, self.password
+                server.auth('LOGIN', server.auth_login, initial_response_ok=False)
+            else:
+                server.login(self.username, self.password)
             sending = True
             refused = server.send_message(message, from_addr=str(message['From']), to_addrs=[str(message['To'])])
             if refused:

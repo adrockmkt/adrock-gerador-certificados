@@ -46,6 +46,7 @@ def create_app(test_config=None):
         EMAIL_SMTP_USERNAME=os.environ.get('EMAIL_SMTP_USERNAME', ''),
         EMAIL_SMTP_PASSWORD=os.environ.get('EMAIL_SMTP_PASSWORD', ''),
         EMAIL_SMTP_TIMEOUT=os.environ.get('EMAIL_SMTP_TIMEOUT', '30'),
+        EMAIL_SMTP_AUTH_METHOD=os.environ.get('EMAIL_SMTP_AUTH_METHOD', 'auto'),
     )
     if test_config:
         app.config.update(test_config)
