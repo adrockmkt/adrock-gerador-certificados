@@ -1,5 +1,8 @@
 # Plano de implementação sequencial
 
+> Evolução Ad Rock/Porvir: seguir as etapas sequenciais de
+> [email-evolution.md](email-evolution.md). O plano abaixo permanece como registro do MVP.
+
 Cada etapa deve terminar com teste local, revisão do diff e registro de riscos. O próximo componente só começa após a etapa anterior estar verificável. Commits, push e deploy dependem das autorizações aplicáveis.
 
 | Etapa | Responsabilidade e arquivos previstos | Dependência | Critério de conclusão e testes |

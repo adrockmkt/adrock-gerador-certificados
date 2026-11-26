@@ -84,6 +84,7 @@ class Participant(Base):
     source_row: Mapped[int] = mapped_column(Integer, nullable=False)
     first_name: Mapped[str] = mapped_column(String(200), nullable=False)
     last_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    email: Mapped[Optional[str]] = mapped_column(String(254), nullable=True)
 
 
 class GenerationBatch(Base):

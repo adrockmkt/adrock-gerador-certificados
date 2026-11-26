@@ -13,15 +13,18 @@
       <p>Participantes válidos: {{ valid|length }}</p>
       <p>Linhas inválidas: {{ invalid|length }}</p>
       <p>Duplicidades possíveis: {{ duplicates }}</p>
+      <p>E-mails repetidos: {{ email_duplicates }}</p>
+      {% if email_duplicates %}<p class="notice">Há endereços repetidos. Confira se devem receber mais de um certificado.</p>{% endif %}
       {% if duplicates %}<p class="notice">Nomes repetidos serão importados. Confira se representam pessoas diferentes antes de confirmar.</p>{% endif %}
       {% if invalid %}<h2>Linhas inválidas</h2><ul>{% for row, reason in invalid %}<li>Linha {{ row }}: {{ reason }}</li>{% endfor %}</ul>{% endif %}
       <h2>Participantes válidos</h2>
-      <ol class="item-list">{% for row, first, last in valid %}<li>{{ first }} {{ last }}</li>{% endfor %}</ol>
+      <ol class="item-list">{% for row, first, last, email in valid %}<li>{{ first }} {{ last }} · {{ email or 'Sem e-mail: apenas geração' }}</li>{% endfor %}</ol>
       {% if valid %}
         <form method="post" action="{{ url_for('imports.confirm', import_id=draft.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="first_col" value="{{ first_col }}">
           <input type="hidden" name="last_col" value="{{ last_col }}">
+          <input type="hidden" name="email_col" value="{{ email_col }}">
           <button type="submit">Confirmar importação</button>
         </form>
       {% endif %}

@@ -1,5 +1,9 @@
 # Especificação do MVP
 
+> Este documento descreve o MVP original. A evolução autorizada de e-mails,
+> fila e instalações independentes está em [email-evolution.md](email-evolution.md),
+> que substitui as exclusões de envio e processamento assíncrono somente nesse escopo.
+
 ## Objetivo
 
 Permitir que um administrador da Ad Rock produza certificados PDF personalizados para eventos de diferentes clientes, começando pelo curso FIEP de GA4 e GTM.

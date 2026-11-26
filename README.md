@@ -25,6 +25,23 @@ Guarde o `SECRET_KEY` da instalação fora do repositório e use o mesmo valor a
 
 O SQLite fica em `instance/certificates.sqlite3` e os arquivos privados em `instance/private` por padrão. Ambos são ignorados pelo Git. As variáveis disponíveis estão em [.env.example](.env.example).
 
+### Evolução local de e-mails
+
+O planejamento está em [docs/email-evolution.md](docs/email-evolution.md). A primeira
+etapa acrescenta o mapeamento opcional da coluna `Email` no CSV, validação de
+endereços e revisão de repetidos. Sem e-mail, a geração permanece disponível.
+Na planilha modelo atual, acrescente a coluna `Email` antes de exportar para CSV.
+Envio e modelos HTML ainda estão em implementação; esta etapa não envia mensagens.
+
+Para atualizar um banco SQLite existente, pare a aplicação e os processos de
+trabalho, faça backup do banco e dos arquivos privados e execute no mesmo ambiente
+da instalação: `python -m flask --app app upgrade-db`. Depois reinicie a aplicação.
+O comando é repetível e preserva participantes antigos com e-mail vazio. Não há
+alteração automática de colunas ao iniciar o servidor. A reversão recomendada é
+voltar o código anterior (que ignora a coluna nova); restauração só com backup
+validado e avaliação dos dados criados após a cópia. Instalações novas já incluem
+a coluna. Aplique e valide primeiro em cópia privada do banco, nunca no original.
+
 ## Uso
 
 1. Entre com a conta administrativa e cadastre o cliente e o evento.

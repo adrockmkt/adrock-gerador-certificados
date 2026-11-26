@@ -32,11 +32,29 @@ def parse_csv(data):
     return headers, rows[1:]
 
 
-def review_rows(headers, rows, first_col, last_col):
+def clean_email(value):
+    """Conservative ASCII mailbox validation; no display names or header controls."""
+    value = value.strip(" ")
+    if not value:
+        return None
+    if len(value) > 254 or not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+", value):
+        raise ValueError("E-mail inválido")
+    local, domain = value.rsplit("@", 1)
+    labels = domain.split(".")
+    if (len(local) > 64 or local.startswith(".") or local.endswith(".") or ".." in local
+            or len(labels) < 2 or any(not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", part) for part in labels)
+            or not re.fullmatch(r"[A-Za-z]{2,63}", labels[-1])):
+        raise ValueError("E-mail inválido")
+    return local + "@" + domain.lower()
+
+
+def review_rows(headers, rows, first_col, last_col, email_col=""):
     if first_col not in headers or last_col not in headers or first_col == last_col:
         raise ValueError("Mapeie colunas diferentes para nome e sobrenome.")
     first_index = headers.index(first_col)
     last_index = headers.index(last_col)
+    if email_col and (email_col not in headers or email_col in (first_col, last_col)):
+        raise ValueError("Mapeie uma coluna diferente para e-mail.")
     valid = []
     invalid = []
     seen = set()
@@ -50,11 +68,16 @@ def review_rows(headers, rows, first_col, last_col):
         if not first or not last or len(first) > 200 or len(last) > 200:
             invalid.append((source_row, "Nome ou sobrenome vazio ou extenso demais"))
             continue
+        try:
+            email = clean_email(row[headers.index(email_col)]) if email_col else None
+        except ValueError:
+            invalid.append((source_row, "E-mail inválido"))
+            continue
         full_key = f"{first} {last}".casefold()
         if full_key in seen:
             duplicates += 1
         seen.add(full_key)
-        valid.append((source_row, first, last))
+        valid.append((source_row, first, last, email))
     return valid, invalid, duplicates
 
 

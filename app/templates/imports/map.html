@@ -16,6 +16,8 @@
       <select id="first-col" name="first_col" required>{% for header in draft.headers %}<option value="{{ header }}">{{ header }}</option>{% endfor %}</select>
       <label for="last-col">Sobrenome</label>
       <select id="last-col" name="last_col" required>{% for header in draft.headers %}<option value="{{ header }}" {% if 'sobrenome' in header|lower %}selected{% endif %}>{{ header }}</option>{% endfor %}</select>
+      <label for="email-col">E-mail (opcional para gerar; necessário para enviar)</label>
+      <select id="email-col" name="email_col"><option value="">Não importar e-mail</option>{% for header in draft.headers %}<option value="{{ header }}" {% if header|lower in ['email', 'e-mail'] %}selected{% endif %}>{{ header }}</option>{% endfor %}</select>
       <button type="submit">Revisar participantes</button>
     </form>
   </main>

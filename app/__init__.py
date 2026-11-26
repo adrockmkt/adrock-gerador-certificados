@@ -55,6 +55,16 @@ def create_app(test_config=None):
     app.extensions["db_sessionmaker"] = sessionmaker(engine, expire_on_commit=False)
     app.extensions["dummy_password_hash"] = generate_password_hash("not-a-real-account-password", method="pbkdf2:sha256:600000")
 
+    @app.cli.command("upgrade-db")
+    def upgrade_db_command():
+        """Aplique migrações após backup, com aplicação e workers parados."""
+        from app.migrations import upgrade_database
+        try:
+            upgrade_database(engine)
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo("Migrações aplicadas.")
+
     app.register_blueprint(auth_bp)
     app.register_blueprint(clients_bp)
     app.register_blueprint(templates_bp)

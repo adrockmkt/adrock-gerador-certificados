@@ -105,8 +105,9 @@ def _load_review(import_id):
     headers, rows = parse_csv(path.read_bytes())
     first_col = request.form.get("first_col", "")
     last_col = request.form.get("last_col", "")
-    valid, invalid, duplicates = review_rows(headers, rows, first_col, last_col)
-    return draft, event, valid, invalid, duplicates, first_col, last_col
+    email_col = request.form.get("email_col", "")
+    valid, invalid, duplicates = review_rows(headers, rows, first_col, last_col, email_col)
+    return draft, event, valid, invalid, duplicates, first_col, last_col, email_col
 
 
 @imports_bp.post("/imports/<int:import_id>/review")
@@ -114,11 +115,13 @@ def _load_review(import_id):
 def review(import_id):
     require_csrf()
     try:
-        draft, event, valid, invalid, duplicates, first_col, last_col = _load_review(import_id)
+        draft, event, valid, invalid, duplicates, first_col, last_col, email_col = _load_review(import_id)
     except ValueError as exc:
         abort(400, description=str(exc))
+    emails = [person[3].casefold() for person in valid if person[3]]
     return render_template("imports/review.html", draft=draft, event=event, valid=valid, invalid=invalid,
-                           duplicates=duplicates, first_col=first_col, last_col=last_col, csrf_token=csrf_token())
+                           duplicates=duplicates, email_duplicates=len(emails) - len(set(emails)),
+                           email_col=email_col, first_col=first_col, last_col=last_col, csrf_token=csrf_token())
 
 
 @imports_bp.post("/imports/<int:import_id>/confirm")
@@ -126,7 +129,7 @@ def review(import_id):
 def confirm(import_id):
     require_csrf()
     try:
-        draft, event, valid, invalid, duplicates, _, _ = _load_review(import_id)
+        draft, event, valid, invalid, duplicates, _, _, _ = _load_review(import_id)
     except ValueError as exc:
         abort(400, description=str(exc))
     if not valid:
@@ -135,9 +138,9 @@ def confirm(import_id):
         current = db.get(CsvImport, import_id)
         if current.status != "pending":
             abort(409)
-        for source_row, first, last in valid:
+        for source_row, first, last, email in valid:
             db.add(Participant(event_id=event.id, import_id=import_id, source_row=source_row,
-                               first_name=first, last_name=last))
+                               first_name=first, last_name=last, email=email))
         current.status = "confirmed"
         db.commit()
     _csv_path(draft.file_key).unlink(missing_ok=True)

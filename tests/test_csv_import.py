@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app import create_app
 from app.auth.service import create_admin
-from app.models import PdfTemplate, TemplateVersion
+from app.models import Participant, PdfTemplate, TemplateVersion
 
 
 class CsvImportTests(unittest.TestCase):
@@ -99,6 +99,32 @@ class CsvImportTests(unittest.TestCase):
         self.assertIn(b"Gerar certificados", page.data)
         self.assertIn(b"/events/1/generate", page.data)
         self.assertIn(b"Gerar 1 certificado", self.client.get("/events/1/generate").data)
+
+    def test_email_mapping_persists_only_valid_addresses_and_warns_duplicates(self):
+        self.upload(b"Nome,Sobrenome,Email\nMaria,Silva, maria@EXAMPLE.COM \nJoao,Souza,maria@example.com\nAna,Lima,not-an-email\nBia,Melo,\n")
+        form = {"first_col": "Nome", "last_col": "Sobrenome", "email_col": "Email", "csrf_token": self.token}
+        page = self.client.post("/imports/1/review", data=form)
+        self.assertIn(b"maria@example.com", page.data)
+        self.assertIn(b"E-mails repetidos: 1", page.data)
+        self.assertIn("Linhas inválidas: 1".encode(), page.data)
+        self.assertIn(b'name="email_col" value="Email"', page.data)
+        self.assertEqual(self.client.post("/imports/1/confirm", data=form).status_code, 302)
+        with self.app.extensions["db_sessionmaker"]() as db:
+            people = db.query(Participant).order_by(Participant.id).all()
+            self.assertEqual([(p.first_name, p.email) for p in people], [
+                ("Maria", "maria@example.com"), ("Joao", "maria@example.com"), ("Bia", None)])
+        listing = self.client.get("/events/1/participants")
+        self.assertIn(b"maria@example.com", listing.data)
+        self.assertIn("Sem e-mail".encode(), listing.data)
+
+    def test_email_column_must_exist_and_differ_from_names(self):
+        self.upload(b"Nome,Sobrenome\nMaria,Silva\n")
+        for email_col in ["Missing", "Nome", "Sobrenome"]:
+            with self.subTest(column=email_col):
+                response = self.client.post("/imports/1/confirm", data={
+                    "first_col": "Nome", "last_col": "Sobrenome", "email_col": email_col,
+                    "csrf_token": self.token})
+                self.assertEqual(response.status_code, 400)
 
     def test_duplicate_is_flagged_and_invalid_row_is_excluded(self):
         csv = "Nome,Sobrenome\nMaria,Silva\nMaria,Silva\n,SemNome\n".encode()

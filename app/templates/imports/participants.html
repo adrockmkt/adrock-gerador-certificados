@@ -11,7 +11,7 @@
     <h1>Participantes · {{ event.title }}</h1>
     <form class="panel" method="post" action="{{ url_for('imports.upload', event_id=event.id) }}" enctype="multipart/form-data">
       <h2>Importar CSV</h2>
-      <p>Baixe a <a href="{{ url_for('imports.participants_spreadsheet') }}">planilha modelo (.xlsx)</a>, preencha as colunas Nome e Sobrenome e exporte a aba Participantes como CSV UTF-8. Depois, envie o CSV abaixo.</p>
+      <p>Baixe a <a href="{{ url_for('imports.participants_spreadsheet') }}">planilha modelo (.xlsx)</a>, preencha Nome e Sobrenome e acrescente a coluna Email para preparar os destinatários. Exporte a aba Participantes como CSV UTF-8. E-mails são opcionais para gerar certificados.</p>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <label for="csv-file">Arquivo CSV UTF-8 exportado da planilha</label>
       <input id="csv-file" name="csv" type="file" accept=".csv,text/csv" required>
@@ -20,7 +20,7 @@
     <section class="panel">
       <h2>Importados ({{ people|length }})</h2>
       {% if people %}
-        <ol class="item-list">{% for person in people %}<li>{{ person.first_name }} {{ person.last_name }}</li>{% endfor %}</ol>
+        <ol class="item-list">{% for person in people %}<li>{{ person.first_name }} {{ person.last_name }} · {{ person.email or 'Sem e-mail: apenas geração' }}</li>{% endfor %}</ol>
       {% else %}<p>Nenhum participante importado.</p>{% endif %}
     </section>
     {% if people %}
