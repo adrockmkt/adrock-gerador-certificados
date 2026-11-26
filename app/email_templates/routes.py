@@ -2,7 +2,7 @@ from flask import Blueprint, abort, current_app, redirect, render_template, requ
 from sqlalchemy import select
 
 from app.auth.routes import login_required, require_csrf
-from app.email_templates.content import VARIABLES, render_email, validate_template
+from app.email_templates.content import VARIABLES, preview_document, render_email, validate_template
 from app.models import Client, EmailTemplate
 
 email_templates_bp = Blueprint('email_templates', __name__)
@@ -84,7 +84,7 @@ def preview(client_id, template_id=None):
         except ValueError as exc:
             return editor(client, template, str(exc), 400)
     # CSP inside srcdoc also prevents remote image tracking during preview.
-    document = '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src &#39;none&#39;; form-action &#39;none&#39;">' + body
+    document = preview_document(body)
     return render_template('email_templates/preview.html', client=client, template=template,
                            subject=subject, document=document)
 

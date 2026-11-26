@@ -137,3 +137,7 @@ def render_email(subject, body, values):
     if len(rendered_subject) > 998 or any(ord(c) < 32 or ord(c) == 127 for c in rendered_subject):
         raise ValueError('O assunto personalizado é inválido.')
     return rendered_subject, TOKEN.sub(lambda m: escape(str(values[m.group(1)]), quote=True), body)
+
+
+def preview_document(body):
+    return '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src &#39;none&#39;; form-action &#39;none&#39;">' + body

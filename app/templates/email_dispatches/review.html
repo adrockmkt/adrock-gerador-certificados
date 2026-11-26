@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Conferir lote de e-mails</title><link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body>{% include 'partials/header.html' %}<main class="dashboard">
+<h1>Conferir lote de e-mails</h1><p>{{ client.name }} · {{ event.title }} · Modelo {{ template.name }}</p>
+<p><a href="{{ url_for('email_dispatches.prepare', batch_id=batch.id) }}">Voltar à seleção</a></p>
+<section class="panel email-panel"><p>{{ messages|length }} mensagens individuais. E-mails repetidos: {{ duplicates }}. Revisão válida por 30 minutos.</p>
+<h2>Prévia da primeira mensagem</h2><p>As imagens ficam bloqueadas nesta prévia. Confira o assunto e o anexo de cada pessoa abaixo.</p>
+<iframe class="email-preview" title="Primeira mensagem personalizada" sandbox="" referrerpolicy="no-referrer" srcdoc="{{ document }}"></iframe>
+{% for message in messages %}<details class="dispatch-message"><summary>{{ message.recipient_name }} · {{ message.recipient }} · Certificado #{{ message.certificate_id }}</summary>
+<p><strong>Assunto:</strong> {{ message.subject }}</p>
+<p><strong>Anexo:</strong> <a href="{{ url_for('certificates.download_certificate', certificate_id=message.certificate_id) }}" target="_blank" rel="noopener">{{ message.filename }}</a></p>
+<p>HTML personalizado (conteúdo do e-mail):</p><pre class="email-source">{{ message.html }}</pre>
+</details>{% endfor %}
+<p>A mensagem e a identificação do PDF serão preservadas na confirmação. Se os dados mudarem, será necessário conferir novamente. O PDF será anexado, sem criar link público.</p>
+<form method="post" action="{{ url_for('email_dispatches.confirm', batch_id=batch.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="review_token" value="{{ review_token }}">
+<label class="confirm-label"><input type="checkbox" name="confirmed" value="yes" required> Conferi destinatários, mensagens e PDFs.</label>
+{% if duplicates %}<label class="confirm-label"><input type="checkbox" name="confirm_duplicates" value="yes" required> Revisei os endereços repetidos e autorizo mais de um certificado para esses e-mails.</label>{% endif %}
+<button type="submit">Confirmar fila de envio</button></form>
+</section></main></body></html>

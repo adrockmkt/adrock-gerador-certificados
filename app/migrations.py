@@ -1,7 +1,7 @@
 """Explicit additive upgrades. Run with the application and workers stopped."""
 
 from sqlalchemy import inspect, text
-from app.models import Base, EmailTemplate
+from app.models import Base, EmailTemplate, EmailDispatch, EmailDelivery
 
 
 def upgrade_database(engine):
@@ -18,4 +18,9 @@ def upgrade_database(engine):
         version = "002_email_templates"
         if not conn.execute(text("SELECT version FROM schema_migrations WHERE version=:v"), {"v": version}).first():
             EmailTemplate.__table__.create(conn, checkfirst=True)
+            conn.execute(text("INSERT INTO schema_migrations (version) VALUES (:v)"), {"v": version})
+        version = "003_email_dispatches"
+        if not conn.execute(text("SELECT version FROM schema_migrations WHERE version=:v"), {"v": version}).first():
+            EmailDispatch.__table__.create(conn, checkfirst=True)
+            EmailDelivery.__table__.create(conn, checkfirst=True)
             conn.execute(text("INSERT INTO schema_migrations (version) VALUES (:v)"), {"v": version})

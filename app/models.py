@@ -122,6 +122,35 @@ class Certificate(Base):
     error: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
 
 
+class EmailDispatch(Base):
+    __tablename__ = "email_dispatches"
+    __table_args__ = (UniqueConstraint('batch_id', 'review_digest'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[int] = mapped_column(ForeignKey("generation_batches.id"), nullable=False)
+    review_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    template_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    client_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    event_title: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class EmailDelivery(Base):
+    __tablename__ = "email_deliveries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dispatch_id: Mapped[int] = mapped_column(ForeignKey("email_dispatches.id"), nullable=False)
+    certificate_id: Mapped[int] = mapped_column(ForeignKey("certificates.id"), unique=True, nullable=False)
+    recipient_name: Mapped[str] = mapped_column(String(401), nullable=False)
+    recipient: Mapped[str] = mapped_column(String(254), nullable=False)
+    subject: Mapped[str] = mapped_column(Text, nullable=False)
+    html: Mapped[str] = mapped_column(Text, nullable=False)
+    file_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    filename: Mapped[str] = mapped_column(String(250), nullable=False)
+    pdf_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending")
+
+
 def utc_now():
     return datetime.now(timezone.utc)
 

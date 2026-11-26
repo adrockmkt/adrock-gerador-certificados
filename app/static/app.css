@@ -100,6 +100,9 @@ form:not(.header-logout) > button.danger-button:hover { background: #7d1e1e; bor
 .email-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
 .email-actions button { width: auto; }
 .email-preview { width: 100%; min-height: 520px; border: 1px solid #bdd0df; background: white; border-radius: 10px; }
+.dispatch-message { padding: 14px 0; border-bottom: 1px solid #dbe2e8; }
+.dispatch-message summary { cursor: pointer; overflow-wrap: anywhere; }
+.email-source { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; padding: 14px; background: #f2f6fa; border-radius: 8px; }
 .archive-filter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; }
 .archive-filter label { grid-column: 1 / -1; margin: 0; }
 .archive-filter button { margin: 0 !important; }

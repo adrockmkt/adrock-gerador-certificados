@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Preparar envio · {{ event.title }}</title><link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body>{% include 'partials/header.html' %}<main class="dashboard">
+<h1>Preparar envio por e-mail</h1><p>{{ client.name }} · {{ event.title }} · Lote {{ batch.id }}</p>
+<p><a href="{{ url_for('certificates.batch_detail', batch_id=batch.id) }}">Voltar aos certificados</a></p>
+{% if dispatches %}<section class="panel"><h2>Filas já confirmadas</h2><ul>{% for dispatch in dispatches %}<li><a href="{{ url_for('email_dispatches.detail', dispatch_id=dispatch.id) }}">Fila {{ dispatch.id }} · {{ dispatch.template_name }}</a></li>{% endfor %}</ul></section>{% endif %}
+<section class="panel email-panel"><p>Selecione os certificados e um modelo deste cliente. Cada pessoa receberá somente o próprio PDF. A confirmação prepara a fila; o processamento de envio será habilitado em uma próxima etapa.</p>
+{% if templates %}<form method="post" action="{{ url_for('email_dispatches.review', batch_id=batch.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="email-model">Modelo de e-mail</label><select id="email-model" name="template_id" required>{% for item in templates %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select>
+<h2>Destinatários e certificados</h2>
+<div class="email-actions"><button type="button" id="select-available">Selecionar disponíveis</button><button type="button" id="clear-selection">Limpar seleção</button></div>
+{% for cert, person, reason in choices %}
+<label class="confirm-label"><input type="checkbox" name="certificate_ids" value="{{ cert.id }}" {% if reason %}disabled{% endif %}> {{ person.first_name }} {{ person.last_name }} · {{ person.email or 'Sem e-mail' }} · Certificado #{{ cert.id }}{% if reason %} · {{ reason }}{% endif %}</label>
+{% else %}<p>Nenhum certificado neste lote.</p>{% endfor %}
+<button type="submit">Conferir lote</button></form>
+{% else %}<p>Cadastre um modelo de e-mail deste cliente antes de continuar.</p><a href="{{ url_for('email_templates.index', client_id=client.id) }}">Abrir modelos de e-mail</a>{% endif %}
+</section></main><script src="{{ url_for('static', filename='email-dispatch.js') }}" defer></script></body></html>

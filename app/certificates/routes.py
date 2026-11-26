@@ -14,6 +14,7 @@ from app.clients.deletion import remove_private_files
 from app.certificates.deletion import build_zip_without_certificate
 from app.certificates.names import batch_filename, certificate_filename
 from app.certificates.render import render_certificate
+from app.email_dispatches.service import discard_for_batches, discard_for_certificate
 from app.models import Certificate, Client, Event, GenerationBatch, Participant, PdfTemplate, TemplateVersion
 
 
@@ -195,6 +196,10 @@ def delete_batch(batch_id):
             abort(404)
         event = db.get(Event, batch.event_id)
         client_id = event.client_id
+        try:
+            discard_for_batches(db, [batch_id])
+        except ValueError as exc:
+            abort(409, description=str(exc))
         db.execute(delete(Certificate).where(Certificate.batch_id == batch_id))
         db.delete(batch)
         db.commit()
@@ -237,6 +242,13 @@ def delete_certificate(certificate_id):
                                .where(Certificate.batch_id == batch.id, Certificate.id != certificate_id)
                                .order_by(Certificate.id)).all()
         remaining_success = [(item, person) for item, person in remaining if item.status == "completed"]
+        try:
+            if remaining:
+                discard_for_certificate(db, certificate_id)
+            else:
+                discard_for_batches(db, [batch.id])
+        except ValueError as exc:
+            abort(409, description=str(exc))
         storage = _storage().resolve()
         batch_dir = (storage / "generated" / str(batch.id)).resolve()
         if not batch_dir.is_relative_to(storage):

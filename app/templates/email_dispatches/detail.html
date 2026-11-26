@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fila de e-mails {{ dispatch.id }}</title><link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body>{% include 'partials/header.html' %}<main class="dashboard">
+<h1>Fila de e-mails {{ dispatch.id }}</h1><p>{{ dispatch.client_name }} · {{ dispatch.event_title }} · {{ dispatch.template_name }}</p>
+<p><a href="{{ url_for('certificates.batch_detail', batch_id=dispatch.batch_id) }}">Voltar ao lote de certificados</a></p>
+<section class="panel email-panel">
+<p>{% for status, count in counts.items() %}{{ labels.get(status, status) }}: {{ count }}{{ ' · ' if not loop.last else '' }}{% endfor %}</p>
+<p>Aceito pelo serviço não significa entregue na caixa de entrada. Nesta etapa local, a fila está preparada e nenhum e-mail é enviado.</p>
+{% for delivery in deliveries %}<details class="dispatch-message"><summary>{{ delivery.recipient_name }} · {{ delivery.recipient }} · {{ labels.get(delivery.status, delivery.status) }}</summary>
+<p>Certificado #{{ delivery.certificate_id }} · {{ delivery.filename }}</p><p><strong>Assunto:</strong> {{ delivery.subject }}</p><pre class="email-source">{{ delivery.html }}</pre></details>{% endfor %}
+{% if counts.get('pending') %}<form method="post" action="{{ url_for('email_dispatches.cancel', dispatch_id=dispatch.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label class="confirm-label"><input type="checkbox" name="confirm" value="yes" required> Cancelar todas as mensagens que ainda estão pendentes.</label>
+<button type="submit">Cancelar pendentes</button></form>{% endif %}
+<p class="muted small">Uma confirmação repetida abre esta mesma fila. Cancelar não cria um novo envio. Exclusões de cliente, evento ou certificado também removem o histórico correspondente, mas são bloqueadas enquanto houver envios pendentes ou incertos.</p>
+</section></main></body></html>

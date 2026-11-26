@@ -90,7 +90,39 @@ Cada etapa exige testes, revisão do diff e checkpoint antes da próxima.
   tratados manualmente pela equipe, sem alteração automática do servidor.
 - Migração `002_email_templates`: criação explícita da tabela no upgrade; app
   só faz bootstrap em bancos vazios. Exclusão de cliente remove seus modelos.
-- Próxima etapa: lote de envio com snapshot, conferência e confirmação.
+- Etapa 3 implementada: seleção de certificados por cliente/evento, escolha do
+  modelo, prévia isolada da primeira mensagem, assuntos/anexos individuais e
+  confirmação assinada com validade de 30 minutos. A assinatura carrega somente
+  IDs e digest; dados pessoais ficam no banco privado, não na URL.
+- Mudanças posteriores à revisão em destinatário, HTML, assunto ou PDF exigem
+  nova conferência. Snapshot de mensagem, nome do destinatário, nome do anexo,
+  caminho privado e SHA-256 do PDF é registrado atomicamente na confirmação.
+  Não há cópia adicional do PDF; o worker deve validar o hash antes de enviar.
+- Confirmação serializada por `BEGIN IMMEDIATE` no SQLite e restrições únicas
+  de revisão/certificado. Grupos separados do mesmo lote são aceitos, mas
+  certificados já enfileirados não entram novamente. Cancelamento afeta apenas
+  pendentes e não permite reenvio implícito. Reenvio explícito fica na etapa 4.
+- Exclusões bloqueadas para mensagens pending/processing/uncertain. Históricos
+  cancelados/terminais são removidos junto com os certificados nas exclusões
+  existentes. Cancelar pendentes libera as respectivas exclusões.
+- Migração `003_email_dispatches` cria filas e mensagens. Nenhuma configuração
+  de provedor ou envio real nesta etapa. Modelo HTML e SMTP Porvir aguardam cliente.
+- Próxima etapa: worker e transporte simulado/SMTP, retentativas limitadas,
+  controle de ritmo e tratamento de resultados incertos.
+- Verificação da etapa 3 em 26/11/2026: 91 testes passaram. Cobertura nova:
+  snapshot, anexo por ID/hash, confirmações simultâneas, seleções sobrepostas,
+  grupos restantes do mesmo lote, revisão expirada/adulterada, alteração de
+  destinatário/template/PDF, repetidos, arquivo fora da pasta, CSRF/login,
+  cancelamento de pendentes e bloqueio de exclusões. Migrações repetidas mantêm
+  registros legados. `git diff --check` sem problemas. Review local: APROVAR.
+- Navegador: seleção de disponíveis excluiu participante sem e-mail; prévia
+  personalizada renderizou em sandbox; confirmação criou histórico com dois
+  pendentes. Banco e PDFs fictícios temporários; servidor de demonstração encerrado.
+  Sem deploy, envio real, credenciais de provedor ou alteração em dados reais.
+- Riscos pendentes: worker deve validar hash e estados antes do SMTP; resultado
+  incerto não deve ser reenviado automaticamente. Não há garantia de entrega
+  exatamente uma vez pelo SMTP. Medição de 500 mensagens e validação Gmail/Outlook
+  pertencem à homologação; backups e provedor seguem nas etapas 4/5.
 - Verificação de 26/11/2026: suíte original com 63 testes passou antes da mudança;
   suíte final com 69 testes passou (`.venv/bin/python -m unittest discover -s tests -q`).
   Testes de migração e mapeamento falharam antes da implementação e passaram

@@ -47,6 +47,24 @@ Imagens ficam bloqueadas na prévia isolada para evitar rastreamento. A aparênc
 com as imagens e a compatibilidade nos leitores de e-mail serão homologadas
 quando o transporte de envio for implementado. Nenhuma mensagem é enviada nesta etapa.
 
+No detalhe do lote de certificados, abra **Preparar envio por e-mail ou consultar
+fila**. Selecione o modelo e os certificados disponíveis (ou use **Selecionar
+disponíveis**), confira a prévia da primeira mensagem e os assuntos/anexos de
+cada pessoa, e confirme a fila. E-mails repetidos exigem confirmação adicional.
+Revisões expiram em 30 minutos; alterações em destinatários, mensagens ou PDFs
+exigem nova conferência. Mensagens com e-mail ausente ou PDF indisponível são
+bloqueadas. Uma fila confirmada preserva destinatário, mensagem, nome de anexo e
+hash do PDF; o futuro worker deverá conferir esse hash antes de anexar.
+
+É possível preparar grupos separados do mesmo lote; certificados já incluídos
+não entram novamente, inclusive quando a confirmação é repetida ou simultânea.
+O histórico é privado e permite cancelar pendentes. Cancelar não autoriza nova
+inclusão automática; o reenvio controlado será tratado junto ao worker.
+Nesta versão a fila não envia mensagens. Exclusões são bloqueadas enquanto
+houver mensagens pendentes, em processamento ou com resultado incerto; cancelar
+os pendentes libera sua exclusão. Excluir cliente/evento/lote/certificado também
+remove o histórico correspondente quando não há impedimentos.
+
 Para atualizar um banco SQLite existente, pare a aplicação e os processos de
 trabalho, faça backup do banco e dos arquivos privados e execute no mesmo ambiente
 da instalação: `python -m flask --app app upgrade-db`. Depois reinicie a aplicação.
@@ -56,6 +74,7 @@ voltar o código anterior (que ignora a coluna nova); restauração só com back
 validado e avaliação dos dados criados após a cópia. Instalações novas já incluem
 a coluna e a tabela de modelos. A migração `002_email_templates` cria a tabela em
 instalações existentes; iniciar o app não altera mais um esquema já existente.
+A migração `003_email_dispatches` acrescenta filas e mensagens persistidas.
 Aplique e valide primeiro em cópia privada do banco, nunca no original.
 
 ## Uso

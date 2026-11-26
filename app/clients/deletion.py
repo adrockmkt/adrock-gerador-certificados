@@ -5,6 +5,8 @@ from pathlib import Path
 from sqlalchemy import delete, func, select
 
 from app.models import Certificate, CsvImport, Event, GenerationBatch, Participant
+from app.email_dispatches.service import discard_for_batches
+from flask import abort
 
 
 _CSV_KEY = re.compile(r"^[0-9a-f]{32}\.csv$")
@@ -28,6 +30,10 @@ def delete_events(db, event_ids):
     if not event_ids:
         return [], []
     batch_ids = db.scalars(select(GenerationBatch.id).where(GenerationBatch.event_id.in_(event_ids))).all()
+    try:
+        discard_for_batches(db, batch_ids)
+    except ValueError as exc:
+        abort(409, description=str(exc))
     csv_keys = db.scalars(select(CsvImport.file_key).where(CsvImport.event_id.in_(event_ids))).all()
     if batch_ids:
         db.execute(delete(Certificate).where(Certificate.batch_id.in_(batch_ids)))

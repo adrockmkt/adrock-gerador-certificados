@@ -26,7 +26,8 @@ class MigrationTests(unittest.TestCase):
                     self.assertEqual(result.exit_code, 0, result.output)
                 with db_engine.connect() as conn:
                     self.assertEqual(conn.execute(text('SELECT id, first_name, email FROM participants')).one(), (7, 'Maria', None))
-                    self.assertEqual(conn.execute(text('SELECT count(*) FROM schema_migrations')).scalar(), 2)
+                    self.assertEqual(conn.execute(text('SELECT count(*) FROM schema_migrations')).scalar(), 3)
+                    self.assertEqual(conn.execute(text('SELECT count(*) FROM email_deliveries')).scalar(), 0)
                     self.assertEqual(conn.execute(text('SELECT count(*) FROM email_templates')).scalar(), 0)
             finally:
                 db_engine.dispose()

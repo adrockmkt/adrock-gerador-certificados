@@ -12,6 +12,7 @@
     <h1>Lote {{ batch.id }}</h1>
     <p><a href="{{ url_for('certificates.index', client_id=client.id) }}">{{ client.name }}</a> · {{ event.title }}</p>
     <p>Template versão {{ version.number }} · {{ batch.success_count }} certificados gerados · {{ batch.error_count }} falhas</p>
+    <p><a class="action-link" href="{{ url_for('email_dispatches.prepare', batch_id=batch.id) }}">Preparar envio por e-mail ou consultar fila →</a></p>
     {% if batch.zip_file_key %}<p><a class="action-link" href="{{ url_for('certificates.download_zip', batch_id=batch.id) }}">Baixar ZIP</a></p>{% endif %}
     <p><a class="danger-link" href="{{ url_for('certificates.confirm_delete_batch', batch_id=batch.id) }}">Excluir lote e certificados</a></p>
     <section class="panel"><h2>Resultados</h2><ul>
