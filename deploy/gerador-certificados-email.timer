@@ -1,0 +1,10 @@
+[Unit]
+Description=Fila de certificados Ad Rock
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=15s
+Unit=gerador-certificados-email.service
+
+[Install]
+WantedBy=timers.target

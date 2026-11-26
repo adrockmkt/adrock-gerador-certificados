@@ -25,7 +25,7 @@ class BackupServiceTests(unittest.TestCase):
                 for name, content in {
                     'id': '#!/bin/sh\necho 0\n',
                     'install': '#!/bin/sh\nmkdir -p "$CERTGEN_ARCHIVE_DIR"\n',
-                    'systemctl': '#!/bin/sh\nif [ "$1" = "is-active" ]; then exit 0; fi\necho "$1 $2" >> "$CALL_LOG"\n',
+                    'systemctl': '#!/bin/sh\nif [ "$1" = "show" ]; then echo activating; exit 0; fi\nif [ "$1" = "is-active" ]; then if [ "$3" = "gerador-certificados-email.service" ]; then exit 3; else exit 0; fi; fi\necho "$1 $2" >> "$CALL_LOG"\n',
                 }.items():
                     file = root / 'bin' / name
                     file.write_text(content)

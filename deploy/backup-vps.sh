@@ -22,7 +22,7 @@ restore_service() {
 }
 trap restore_service EXIT
 for service in gerador-certificados-email.timer gerador-certificados-email.service gerador-certificados.service; do
-    if systemctl is-active --quiet "$service"; then
+    if systemctl is-active --quiet "$service" || [ "$(systemctl show "$service" -p ActiveState --value 2>/dev/null)" = activating ]; then
         active_units+=("$service")
         active_count=$((active_count + 1))
         systemctl stop "$service"

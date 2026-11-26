@@ -85,6 +85,11 @@ A execução termina quando não há pendentes elegíveis ou atinge o limite. Pa
 processamento contínuo, o serviço/timer deve invocar o comando periodicamente
 (a configuração no servidor será feita apenas no deploy autorizado).
 
+Os modelos de serviço/timer estão em `deploy/gerador-certificados-email.*`.
+O timer só processa com SMTP explicitamente habilitado; antes de ativá-lo, confira
+as filas existentes. Para atualizar código com timer ativo, pare primeiro timer
+e serviço de e-mail. O backup pausa ambos, inclusive um worker oneshot executando.
+
 Recusas temporárias permitem até três tentativas por ciclo, com esperas de 60 e
 120 segundos; novas execuções retomam as elegíveis. Falhas definitivas exigem
 ação manual. Um processo interrompido ou uma conexão perdida durante o envio

@@ -59,7 +59,7 @@ atômica. O comando mantém o envio real desabilitado e não altera a senha Goog
 
 ## Pendências de homologação
 
-- Senha de aplicativo, autenticação real e leitura da mensagem recebida.
+- Concluído: senha de aplicativo, autenticação real e PDF recebido na caixa de entrada.
 - Gmail/Outlook com arte final, DNS/remetente e cotas aplicáveis.
 - Cópia externa de backup e política de retenção de certificados.
 - AWS ainda não será alterada nesta validação.
@@ -92,3 +92,19 @@ conexão antes de DATA. LOGIN com desafio (sem resposta inicial embutida), anunc
 pelo próprio Google, retornou código 235 no mesmo servidor. Ajuste configurável
 `EMAIL_SMTP_AUTH_METHOD=login`, com teste de regressão antes da implementação.
 Nenhuma senha ou endereço pessoal foi incluído neste repositório.
+
+## Envio real homologado
+
+A revisão `8ad1a84` passou nos 115 testes locais; no servidor foram repetidos os
+16 testes do processador/SMTP e a inicialização como usuário do serviço. A única
+mensagem de homologação foi aceita pelo Google e encontrada na caixa de entrada
+do responsável (não em spam), pelo mesmo Message-ID. O PDF recebido foi aberto
+pelo conector e seu texto conferido: certificado de teste, sem validade. O teste
+anterior falhara antes de DATA; a retomada usou o mesmo registro, sem criar lote
+duplicado. Dados fictícios e arquivos de homologação removidos do sistema.
+
+As unidades `gerador-certificados-email.service/.timer` processam lotes em segundo
+plano como certgen, respeitando o ritmo e os bloqueios já testados. ExecCondition
+exige SMTP e envio habilitado; nenhuma senha fica nos argumentos ou no Git. Antes
+de habilitar, confirmar que não há pendentes antigos sem revisão. Backup e
+atualização também reconhecem worker oneshot em estado activating.

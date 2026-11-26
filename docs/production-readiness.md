@@ -1,6 +1,7 @@
 # Prontidão para hospedagem DigitalOcean
 
-Este documento prepara a implantação; nenhuma alteração foi feita na VPS.
+Este documento descreve a instalação na VPS. A revisão publicada, os testes e as
+pendências de homologação estão em [release-validation.md](release-validation.md).
 
 ## Configuração mínima
 
@@ -18,7 +19,22 @@ As variáveis de produção ficam em `/etc/adrock/gerador-certificados.env`, com
 
 Antes de recarregar o NGINX, faça cópia do vhost atual e execute `nginx -t`. Depois, confira redirecionamento, login, cookie restrito ao subcaminho, downloads privados, cabeçalhos e estado do serviço pelo domínio real.
 
-O backup local diário usa `deploy/backup-vps.sh` com um timer systemd às 03:15. Ele interrompe brevemente o serviço para arquivar SQLite e arquivos privados no mesmo estado, grava em `/var/backups/gerador-certificados` com acesso root e conserva 14 dias. Teste a extração e `PRAGMA integrity_check` em diretório temporário. Esse backup no mesmo disco não cobre a perda da VPS; configure uma cópia externa quando o destino e a política forem definidos.
+O backup local diário usa `deploy/backup-vps.sh` com um timer systemd às 03:15. Ele
+pausa o timer de e-mails, o processador (inclusive em estado activating) e o painel,
+arquiva SQLite e arquivos privados e retoma somente os serviços antes ativos.
+Um lock também recusa backup enquanto um worker manual estiver executando.
+Grava em `/var/backups/gerador-certificados` com acesso root e conserva 14 dias.
+`python app/backup.py verify ARQUIVO --target NOVO_DIRETORIO` restaura isoladamente,
+verifica SQLite e arquivos referenciados, sem sobrescrever produção. Esse backup
+no mesmo disco não cobre perda da VPS; cópia externa aguarda destino aprovado.
+
+O processamento automático usa `gerador-certificados-email.service/.timer`,
+usuário certgen e o mesmo arquivo de ambiente privado. O timer exige transporte
+SMTP e habilitação explícita. Novos lotes só entram após revisão e confirmação no
+painel. Antes de ativar, conferir filas pendentes; antes de atualizar código,
+parar timer e serviço de e-mail. Monitorar falhas pelo status/journal dessas unidades.
+Nunca restaurar um backup com envio habilitado: reconciliar mensagens posteriores
+à cópia no provedor para evitar reenviar certificados já aceitos.
 
 ## Verificações antes de publicar
 
