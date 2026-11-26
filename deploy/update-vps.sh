@@ -2,8 +2,11 @@
 # Update only this installation to an already-fetched commit, after staged tests.
 set -euo pipefail
 umask 077
-app_dir=/home/adrock/apps/gerador-certificados
-env_file=/etc/adrock/gerador-certificados.env
+app_dir=${CERTGEN_APP_DIR:-/home/adrock/apps/gerador-certificados}
+env_file=${CERTGEN_ENV_FILE:-/etc/adrock/gerador-certificados.env}
+data_dir=${CERTGEN_DATA_DIR:-/var/lib/gerador-certificados}
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+readiness_script=$(cat "$script_dir/wait-vps.sh")
 test "$(id -u)" -eq 0
 revision=${1:?Informe o commit completo previamente testado}
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
@@ -18,8 +21,11 @@ fi
 bash "$app_dir/deploy/backup-vps.sh"
 systemctl stop gerador-certificados.service
 rollback() {
+    trap - ERR
     git -C "$app_dir" checkout --detach "$previous"
+    chmod -R a+rX "$app_dir/app" "$app_dir/deploy" "$app_dir/tests"
     systemctl start gerador-certificados.service
+    bash -c "$readiness_script"
 }
 trap rollback ERR
 git -C "$app_dir" checkout --detach "$revision"
@@ -31,12 +37,10 @@ set +a
 # This release remains simulated until separate SMTP configuration/homologation.
 export EMAIL_TRANSPORT=simulated EMAIL_SEND_ENABLED=0
 "$app_dir/.venv/bin/python" -m flask --app app upgrade-db
-chown -R certgen:certgen /var/lib/gerador-certificados
+chown -R certgen:certgen "$data_dir"
+runuser -u certgen -- "$app_dir/.venv/bin/python" -c 'from app import create_app; create_app(); print("service_user_boot_ok")'
 systemctl start gerador-certificados.service
 systemctl is-active --quiet gerador-certificados.service
-status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
-  -H 'Host: mobiledelivery.com.br' -H 'X-Forwarded-Prefix: /gerador-certificados' \
-  -H 'X-Forwarded-Proto: https' http://127.0.0.1:8012/login)
-test "$status" = 200
+bash -c "$readiness_script"
 trap - ERR
 echo "Aplicação atualizada para $revision; serviço ativo e login HTTP 200."

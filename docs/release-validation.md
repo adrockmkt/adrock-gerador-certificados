@@ -63,3 +63,17 @@ atômica. O comando mantém o envio real desabilitado e não altera a senha Goog
 - Gmail/Outlook com arte final, DNS/remetente e cotas aplicáveis.
 - Cópia externa de backup e política de retenção de certificados.
 - AWS ainda não será alterada nesta validação.
+
+## Primeira tentativa de atualização
+
+Os 113 testes passaram no staging da DigitalOcean em 319,66 segundos; o teste de
+500 levou 55,29 segundos. Backup restaurado isoladamente com integridade ok e
+22 entradas verificadas. A primeira troca aplicou as quatro migrações, mas a
+checagem HTTP imediata falhou antes de o Gunicorn estar pronto e acionou rollback.
+O rollback revelou permissões 0600 criadas pelo checkout sob umask 077. A versão
+anterior foi recuperada e o login voltou a HTTP 200 após corrigir a leitura dos
+arquivos. Nenhum dado foi restaurado sobre produção ou perdido.
+
+Correção do roteiro: espera por HTTP 200, validação de inicialização como certgen
+e reaplicação de permissões também no rollback. Novo teste executa ambos os
+caminhos com falha inicial de conexão e checkout que recria arquivos restritos.

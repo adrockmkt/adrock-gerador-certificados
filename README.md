@@ -6,7 +6,7 @@ A interface segue a linguagem visual **Ad Rock Console UI** do projeto organizac
 
 ## Estado atual
 
-O fluxo inclui login, clientes e eventos, templates e editor PDF, importação CSV, geração de certificados, modelos HTML e fila de e-mails (simulada por padrão). Há 113 testes automatizados, incluindo lote sintético de 500 e restauração isolada. O estado de implantação e as pendências de homologação estão em [docs/release-validation.md](docs/release-validation.md). A instalação DigitalOcean fica em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
+O fluxo inclui login, clientes e eventos, templates e editor PDF, importação CSV, geração de certificados, modelos HTML e fila de e-mails (simulada por padrão). Há 114 testes automatizados, incluindo lote sintético de 500, restauração isolada e atualização com rollback. O estado de implantação e as pendências de homologação estão em [docs/release-validation.md](docs/release-validation.md). A instalação DigitalOcean fica em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
 
 ## Instalação local
 
