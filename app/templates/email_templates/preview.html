@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prévia do e-mail</title><link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body>{% include 'partials/header.html' %}
+<main class="dashboard"><h1>Prévia do e-mail</h1>
+  <section class="panel email-panel">
+    <p><strong>Assunto:</strong> {{ subject }}</p>
+    <p>Dados fictícios. Nenhum envio foi realizado. Imagens externas ficam bloqueadas nesta prévia para evitar requisições de rastreamento.</p>
+    <iframe class="email-preview" title="Conteúdo do e-mail com dados demonstrativos" sandbox="" referrerpolicy="no-referrer" srcdoc="{{ document }}"></iframe>
+    <p>Feche esta aba para voltar ao editor e continuar sem perder o rascunho.</p>
+  </section>
+</main></body></html>

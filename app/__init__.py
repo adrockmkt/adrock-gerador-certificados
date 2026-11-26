@@ -4,7 +4,7 @@ from pathlib import Path
 
 import click
 from flask import Flask, render_template, request
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import sessionmaker
 from werkzeug.security import generate_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -17,6 +17,7 @@ from app.templates_pdf import templates_bp
 from app.imports import imports_bp
 from app.certificates.routes import certificates_bp
 from app.models import Base
+from app.email_templates.routes import email_templates_bp
 
 
 def create_app(test_config=None):
@@ -50,7 +51,9 @@ def create_app(test_config=None):
     app.config["PRIVATE_STORAGE_DIR"] = str(Path(app.config["PRIVATE_STORAGE_DIR"]).expanduser().resolve())
 
     engine = create_engine(app.config["DATABASE_URL"])
-    Base.metadata.create_all(engine)
+    # Only bootstrap empty installations. Existing schemas change via upgrade-db.
+    if not inspect(engine).get_table_names():
+        Base.metadata.create_all(engine)
     app.extensions["db_engine"] = engine
     app.extensions["db_sessionmaker"] = sessionmaker(engine, expire_on_commit=False)
     app.extensions["dummy_password_hash"] = generate_password_hash("not-a-real-account-password", method="pbkdf2:sha256:600000")
@@ -70,6 +73,7 @@ def create_app(test_config=None):
     app.register_blueprint(templates_bp)
     app.register_blueprint(imports_bp)
     app.register_blueprint(certificates_bp)
+    app.register_blueprint(email_templates_bp)
 
     @app.context_processor
     def inject_csrf_token():
@@ -80,6 +84,8 @@ def create_app(test_config=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'"
+        if request.endpoint == 'email_templates.preview':
+            response.headers['Content-Security-Policy'] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; frame-src 'self' about:; form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
         response.headers["Referrer-Policy"] = "same-origin"
         if request.endpoint != "static":
             response.headers["Cache-Control"] = "no-store"

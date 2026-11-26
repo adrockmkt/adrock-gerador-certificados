@@ -10,6 +10,7 @@
   {% include 'partials/header.html' %}
   <main class="dashboard">
     <h1>{{ client.name }}</h1>
+    <p><a class="action-link" href="{{ url_for('email_templates.index', client_id=client.id) }}">Modelos de e-mail deste cliente →</a></p>
     <section class="panel">
       <h2>Editar cliente</h2>
       <form method="post" action="{{ url_for('clients.edit_client', client_id=client.id) }}">

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Modelos de e-mail · {{ client.name }}</title><link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body>{% include 'partials/header.html' %}
+<main class="dashboard">
+  <h1>Modelos de e-mail · {{ client.name }}</h1>
+  <p><a href="{{ url_for('clients.detail', client_id=client.id) }}">Voltar ao cliente</a></p>
+  <section class="panel">
+    <p>Use o HTML fornecido pelo cliente ou comece com o modelo demonstrativo. O certificado será anexado individualmente na etapa de envio.</p>
+    <a class="action-link" href="{{ url_for('email_templates.edit', client_id=client.id) }}">Criar modelo →</a>
+    <ul class="item-list">{% for item in templates %}
+      <li><a href="{{ url_for('email_templates.edit', client_id=client.id, template_id=item.id) }}">{{ item.name }}</a> · {{ item.subject }}</li>
+    {% else %}<li>Nenhum modelo cadastrado.</li>{% endfor %}</ul>
+  </section>
+</main></body></html>

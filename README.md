@@ -31,7 +31,21 @@ O planejamento está em [docs/email-evolution.md](docs/email-evolution.md). A pr
 etapa acrescenta o mapeamento opcional da coluna `Email` no CSV, validação de
 endereços e revisão de repetidos. Sem e-mail, a geração permanece disponível.
 Na planilha modelo atual, acrescente a coluna `Email` antes de exportar para CSV.
-Envio e modelos HTML ainda estão em implementação; esta etapa não envia mensagens.
+Os modelos HTML por cliente já podem ser cadastrados, editados, excluídos e
+conferidos em prévia com dados fictícios. No cadastro do cliente, abra **Modelos
+de e-mail deste cliente**. Cole o HTML fornecido, informe o assunto e use
+`{{nome}}`, `{{sobrenome}}`, `{{nome_completo}}`, `{{evento}}` ou `{{cliente}}`
+nos textos. Salve depois de conferir. A prévia abre em outra aba sem salvar o
+rascunho. O editor recusa conteúdo não suportado, preservando o modelo salvo.
+
+Tabelas e estilos inline simples são aceitos; scripts, formulários, folhas de
+estilo, CSS com funções/URLs e comentários condicionais precisam de adaptação.
+Imagens e links devem usar HTTPS completo e não podem conter variáveis. As
+imagens recebidas na pasta do ZIP serão publicadas pela equipe na implantação,
+com os caminhos ajustados antes de colar o HTML; não há extração automática de ZIP.
+Imagens ficam bloqueadas na prévia isolada para evitar rastreamento. A aparência
+com as imagens e a compatibilidade nos leitores de e-mail serão homologadas
+quando o transporte de envio for implementado. Nenhuma mensagem é enviada nesta etapa.
 
 Para atualizar um banco SQLite existente, pare a aplicação e os processos de
 trabalho, faça backup do banco e dos arquivos privados e execute no mesmo ambiente
@@ -40,7 +54,9 @@ O comando é repetível e preserva participantes antigos com e-mail vazio. Não 
 alteração automática de colunas ao iniciar o servidor. A reversão recomendada é
 voltar o código anterior (que ignora a coluna nova); restauração só com backup
 validado e avaliação dos dados criados após a cópia. Instalações novas já incluem
-a coluna. Aplique e valide primeiro em cópia privada do banco, nunca no original.
+a coluna e a tabela de modelos. A migração `002_email_templates` cria a tabela em
+instalações existentes; iniciar o app não altera mais um esquema já existente.
+Aplique e valide primeiro em cópia privada do banco, nunca no original.
 
 ## Uso
 

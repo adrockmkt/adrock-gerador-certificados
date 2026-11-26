@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Editar modelo de e-mail · {{ client.name }}</title><link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body>{% include 'partials/header.html' %}
+<main class="dashboard">
+  <h1>{{ 'Editar' if template else 'Criar' }} modelo de e-mail</h1>
+  <p>{{ client.name }} · <a href="{{ url_for('email_templates.index', client_id=client.id) }}">Voltar aos modelos</a></p>
+  <section class="panel email-panel">
+    {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="{{ url_for('email_templates.edit', client_id=client.id, template_id=template.id) if template else url_for('email_templates.edit', client_id=client.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="model-name">Nome do modelo</label><input id="model-name" name="name" maxlength="200" value="{{ data.get('name', '') }}" required>
+      <label for="model-subject">Assunto</label><input id="model-subject" name="subject" maxlength="200" value="{{ data.get('subject', '') }}" required>
+      <label for="model-html">HTML do e-mail</label>
+      <p id="html-help" class="muted small">Cole aqui o HTML recebido. Use estilos inline simples e imagens/links com endereços HTTPS completos. Scripts, formulários, folhas de estilo e comentários condicionais precisam ser adaptados. Imagens serão publicadas pela equipe na implantação; não envie ZIP neste formulário.</p>
+      <textarea id="model-html" name="html" rows="18" required aria-describedby="html-help">{{ data.get('html', '') }}</textarea>
+      <p class="small">Variáveis disponíveis no texto e no assunto: {% for variable in variables %}<code>{{ '{{' ~ variable ~ '}}' }}</code>{{ ', ' if not loop.last else '.' }}{% endfor %} Não use variáveis em links, imagens ou estilos.</p>
+      <div class="email-actions">
+        <button type="submit">Salvar modelo</button>
+        <button type="submit" formaction="{{ url_for('email_templates.preview', client_id=client.id, template_id=template.id) if template else url_for('email_templates.preview', client_id=client.id) }}" formtarget="_blank">Conferir prévia</button>
+      </div>
+      <p class="muted small">A prévia abre em outra aba, com dados fictícios, sem salvar nem enviar mensagens. Salve após conferir. A aparência final também será validada por e-mail de teste na etapa de envio.</p>
+    </form>
+    {% if template %}<p><a class="danger-link" href="{{ url_for('email_templates.delete', client_id=client.id, template_id=template.id) }}">Excluir este modelo</a></p>{% endif %}
+  </section>
+</main></body></html>

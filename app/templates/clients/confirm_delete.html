@@ -21,6 +21,7 @@
         <li>{{ summary.certificates }} certificado(s), incluindo PDFs e ZIPs gerados</li>
       </ul>
       <p>Os templates PDF permanecem no catálogo para outros eventos.</p>
+      {% if kind == 'cliente' %}<p>Os modelos de e-mail deste cliente também serão excluídos.</p>{% endif %}
       <p class="muted small">Backups anteriores ainda podem conter esses dados até a expiração das cópias.</p>
       <form method="post" action="{{ action }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

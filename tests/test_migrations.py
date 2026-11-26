@@ -19,12 +19,14 @@ class MigrationTests(unittest.TestCase):
             db_engine = app.extensions['db_engine']
             try:
                 self.assertNotIn('email', [c['name'] for c in inspect(db_engine).get_columns('participants')])
+                self.assertNotIn('email_templates', inspect(db_engine).get_table_names())
                 runner = app.test_cli_runner()
                 for _ in range(2):
                     result = runner.invoke(args=['upgrade-db'])
                     self.assertEqual(result.exit_code, 0, result.output)
                 with db_engine.connect() as conn:
                     self.assertEqual(conn.execute(text('SELECT id, first_name, email FROM participants')).one(), (7, 'Maria', None))
-                    self.assertEqual(conn.execute(text('SELECT count(*) FROM schema_migrations')).scalar(), 1)
+                    self.assertEqual(conn.execute(text('SELECT count(*) FROM schema_migrations')).scalar(), 2)
+                    self.assertEqual(conn.execute(text('SELECT count(*) FROM email_templates')).scalar(), 0)
             finally:
                 db_engine.dispose()

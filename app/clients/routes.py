@@ -1,9 +1,9 @@
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.auth.routes import csrf_token, login_required, require_csrf
 from app.clients.deletion import delete_events, deletion_summary, remove_private_files
-from app.models import Client, Event, PdfTemplate
+from app.models import Client, EmailTemplate, Event, PdfTemplate
 
 
 clients_bp = Blueprint("clients", __name__)
@@ -85,6 +85,7 @@ def delete_client(client_id):
             abort(404)
         event_ids = db.scalars(select(Event.id).where(Event.client_id == client_id)).all()
         batch_ids, csv_keys = delete_events(db, event_ids)
+        db.execute(delete(EmailTemplate).where(EmailTemplate.client_id == client_id))
         db.delete(client)
         db.commit()
     remove_private_files(current_app.config["PRIVATE_STORAGE_DIR"], batch_ids, csv_keys)

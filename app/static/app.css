@@ -94,6 +94,12 @@ form:not(.header-logout) > button.danger-button:hover { background: #7d1e1e; bor
 .home-card-action { margin-top: auto; color: #b35700; font-size: .9rem; font-weight: 700; }
 .item-list { margin: 0; padding-left: 20px; }
 .item-list li { margin: 12px 0; }
+.email-panel { max-width: 1000px; }
+.email-panel textarea { display: block; width: 100%; padding: 14px; border: 1px solid #bdd0df; border-radius: 10px; font: .9rem/1.5 monospace; resize: vertical; }
+.email-panel textarea:focus { outline: 2px solid var(--orange); outline-offset: 2px; }
+.email-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.email-actions button { width: auto; }
+.email-preview { width: 100%; min-height: 520px; border: 1px solid #bdd0df; background: white; border-radius: 10px; }
 .archive-filter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; }
 .archive-filter label { grid-column: 1 / -1; margin: 0; }
 .archive-filter button { margin: 0 !important; }

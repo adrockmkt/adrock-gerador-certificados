@@ -75,10 +75,36 @@ Cada etapa exige testes, revisão do diff e checkpoint antes da próxima.
 - Revisão: sem dados reais, dependências novas ou alterações de infraestrutura.
   Riscos residuais: configuração real do provedor, validação visual no navegador,
   backup externo e teste de envio real seguem pendentes nas respectivas etapas.
-- Próxima etapa: modelos HTML seguros por cliente e prévia isolada.
+- Etapa 2 implementada: modelos por cliente (criação, edição, listagem e exclusão
+  confirmada), HTML fornecido por colagem, variáveis simples restritas, validação
+  por lista explícita de elementos/atributos/estilos e saída reconstruída.
+  Assuntos recusam quebras de linha. Valores pessoais são escapados no HTML.
+- Prévia com iframe sandbox sem scripts, formulários ou acesso à origem, CSP
+  restritiva no documento interno e imagens bloqueadas. A política da página
+  permite estilos inline somente na rota de prévia para o HTML renderizado.
+  Fonte: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe
+  e https://www.w3.org/TR/CSP/#security-inherit-csp (consultados em 26/11/2026).
+- Compatibilidade intencionalmente limitada: folhas CSS, funções CSS (incluindo
+  rgb/url), comentários condicionais MSO e elementos não permitidos exigem
+  adaptação. Não é importador universal de templates. ZIP e imagens serão
+  tratados manualmente pela equipe, sem alteração automática do servidor.
+- Migração `002_email_templates`: criação explícita da tabela no upgrade; app
+  só faz bootstrap em bancos vazios. Exclusão de cliente remove seus modelos.
+- Próxima etapa: lote de envio com snapshot, conferência e confirmação.
 - Verificação de 26/11/2026: suíte original com 63 testes passou antes da mudança;
   suíte final com 69 testes passou (`.venv/bin/python -m unittest discover -s tests -q`).
   Testes de migração e mapeamento falharam antes da implementação e passaram
   depois. `git diff --check` sem problemas. Review local: APROVAR a etapa 1.
   Navegador e servidores não foram acessados; funcionamento visual ainda não foi
   homologado. Commit local contém somente código, testes e documentação.
+- Verificação da etapa 2: navegação cliente → modelos → editor → prévia conferida
+  no navegador com banco temporário e dados fictícios. Tabelas, padding, cor e
+  fonte inline preservados. Logo do painel e mensagem renderizados; formulário
+  de edição permanece aberto e inalterado ao conferir prévia em outra aba.
+  Sem dados reais ou mensagens enviadas. Gmail/Outlook e arte Porvir pendentes.
+- Suíte final da etapa 2: 78 testes passaram em 26/11/2026, incluindo preservação
+  do modelo salvo após erro, prévia sem salvar, associação ao cliente, exclusão
+  do cliente, CSRF/login, conteúdo ativo, variáveis desconhecidas e migração
+  repetida. `git diff --check` sem problemas. Revisão local: APROVAR, com os
+  limites de compatibilidade acima. Nenhuma dependência adicionada. Serviço de
+  demonstração temporário encerrado após a conferência.
