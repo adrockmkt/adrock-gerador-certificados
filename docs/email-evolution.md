@@ -135,7 +135,9 @@ Cada etapa exige testes, revisão do diff e checkpoint antes da próxima.
   significa aceito e exige retomada explícita antes de SMTP real.
 - Migração `004_email_worker` preserva snapshots existentes e cria tentativas,
   ações e ritmo global. Atualizações de banco somente por comando explícito.
-- Próxima etapa: backup consistente, restauração, retenção e runbooks de instalação.
+- Em andamento: bateria local/servidor e backup offline/restauração isolada,
+  conforme [release-validation.md](release-validation.md). Atualização DigitalOcean
+  autorizada em 26/11/2026; AWS fica para depois da homologação.
   Envio de teste real e validação Gmail/Outlook ficam na homologação autorizada.
 - Verificação da etapa 3 em 26/11/2026: 91 testes passaram. Cobertura nova:
   snapshot, anexo por ID/hash, confirmações simultâneas, seleções sobrepostas,

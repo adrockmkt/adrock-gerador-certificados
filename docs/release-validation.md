@@ -1,0 +1,65 @@
+# Validação da evolução Ad Rock / DigitalOcean
+
+## Ordem autorizada
+
+Em 26/11/2026 o responsável autorizou: testes locais, atualização da instalação
+DigitalOcean existente, validação no servidor e só depois preparação da AWS.
+O envio real fica restrito a uma mensagem de homologação à própria caixa do
+responsável após configurar a senha de aplicativo. Credenciais fora do Git/chat.
+
+## Critérios
+
+- Suíte completa local e na revisão exata em staging no servidor.
+- Lote sintético de 500: importar, gerar PDFs reais, revisar, confirmar e montar
+  cada MIME com o anexo da pessoa correta. Relógio simulado valida 998 segundos
+  entre 500 reservas a 30/min; isso não é teste de entregabilidade.
+- Backup antes da troca; parada coordenada de app/worker/timer; restauração em
+  diretório isolado com integridade SQLite. Links/path traversal recusados.
+- Git limpo antes da troca, commit fixo publicado, migração explícita, serviço
+  saudável e rotas privadas validadas no domínio público.
+- Manter modo simulado/SMTP desabilitado até autenticação e teste real.
+- Documentar riscos e rollback, sem declarar garantia absoluta de funcionamento.
+
+## Evidências iniciais locais
+
+- Base de 106 testes passou antes da bateria adicional.
+- Primeiro teste completo de 500 certificados/mensagens passou em 5,94 segundos
+  nesta máquina, com 998 segundos de relógio simulado e zero envios reais.
+- Novos testes de backup/restauração, parada/retomada de serviços (inclusive falha)
+  e configuração oculta de SMTP implementados. Suíte final registrada abaixo.
+- Suíte local final: 113 testes passaram, incluindo proteção do processamento
+  por fila específica (`--dispatch-id`). Lote de 500: 6,12 segundos de execução
+  nesta máquina, 998 segundos de relógio de envio simulado. Nenhum e-mail real.
+- SSH confirmou versão anterior `ffcb724` em produção, árvore limpa, serviço
+  ativo e 8,8 GB livres. SMTP Google porta 587 acessível sem autenticação/envio.
+
+## Operação e recuperação
+
+`deploy/update-vps.sh COMMIT` exige árvore limpa e worker/timer parados, faz
+backup, aplica revisão já testada, migra e verifica o login. Em falha retorna ao
+código anterior. As migrações são aditivas: rollback do código não exige remover
+colunas/tabelas nem descartar dados criados após o backup.
+
+O novo `deploy/backup-vps.sh` pausa timer, worker e painel nessa ordem e retoma
+somente os que estavam ativos, em ordem reversa. `app/backup.py archive` exige
+modo offline e bloqueia worker manual por lock. O backup permanece privado local
+por 14 dias; cópia externa precisa de destino aprovado e continua pendente.
+
+Para testar restore: `python app/backup.py verify BACKUP --target DIRETORIO_NOVO`.
+Nunca restaurar sobre produção por esse comando. Uma restauração operacional
+exige serviços parados, SMTP desabilitado e revisão de TODOS os pendentes do
+backup: mensagens podem ter sido aceitas depois da cópia. Não retomar envios
+automaticamente a partir de um backup antigo. Conferir com o provedor e cancelar
+pendentes antigos antes de habilitar o processamento.
+
+Configuração de senha Google: executar localmente
+`python deploy/configure-google-smtp.py --account ENDERECO_PRINCIPAL`.
+Senha lida sem eco e enviada por stdin ao SSH, com arquivo remoto 0600 e escrita
+atômica. O comando mantém o envio real desabilitado e não altera a senha Google.
+
+## Pendências de homologação
+
+- Senha de aplicativo, autenticação real e leitura da mensagem recebida.
+- Gmail/Outlook com arte final, DNS/remetente e cotas aplicáveis.
+- Cópia externa de backup e política de retenção de certificados.
+- AWS ainda não será alterada nesta validação.

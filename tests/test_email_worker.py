@@ -160,6 +160,20 @@ class WorkerTests(unittest.TestCase):
         self.assertNotIn('ana@example.com', result.output)
         self.assertNotIn('Ana Silva', result.output)
 
+    def test_controlled_run_never_processes_other_dispatches(self):
+        from app.models import EmailDelivery, EmailDispatch
+        from app.email_dispatches.worker import run_worker
+        from app.email_dispatches.transport import SimulationTransport
+        with self.app.extensions['db_sessionmaker']() as db:
+            db.add(EmailDispatch(id=2, batch_id=1, review_digest='another-review', template_name='Teste', client_name='Teste', event_title='Teste'))
+            db.get(EmailDelivery, 2).dispatch_id = 2
+            db.commit()
+        transport = SimulationTransport()
+        run_worker(self.app, transport=transport, dispatch_id=2, now=self.clock.now, sleep=self.clock.sleep)
+        self.assertEqual([str(m['To']) for m in transport.messages], ['bia@example.com'])
+        with self.app.extensions['db_sessionmaker']() as db:
+            self.assertEqual(db.get(EmailDelivery, 1).status, 'pending')
+
     def test_retry_keeps_attempt_history_and_simulation_is_not_real_acceptance(self):
         from app.email_dispatches.transport import SimulationTransport
         from app.models import EmailDelivery, EmailAttempt, EmailAction

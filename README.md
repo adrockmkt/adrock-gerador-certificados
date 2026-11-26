@@ -6,7 +6,7 @@ A interface segue a linguagem visual **Ad Rock Console UI** do projeto organizac
 
 ## Estado atual
 
-O fluxo está implementado: login, clientes e eventos, upload privado de template, editor visual, prévia PDF, importação CSV com revisão e geração de lotes. O PDF real da FIEP foi recebido e usado na conferência visual local. A evolução local inclui modelos HTML, revisão de destinatários e processamento de e-mails com simulação por padrão e SMTP protegido por habilitação explícita. Há 106 testes automatizados. A versão em produção está publicada em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/); as melhorias locais ainda não foram implantadas.
+O fluxo inclui login, clientes e eventos, templates e editor PDF, importação CSV, geração de certificados, modelos HTML e fila de e-mails (simulada por padrão). Há 113 testes automatizados, incluindo lote sintético de 500 e restauração isolada. O estado de implantação e as pendências de homologação estão em [docs/release-validation.md](docs/release-validation.md). A instalação DigitalOcean fica em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
 
 ## Instalação local
 
@@ -73,6 +73,9 @@ PDF, registra a tentativa como **Simulado (não enviado)** e não grava arquivos
 mensagem nem imprime destinatários. A simulação não é marcada como aceita nem é
 convertida automaticamente em envio real. **Retomar esta mensagem** permite
 colocá-la novamente na fila após conferência, mantendo o histórico anterior.
+
+Para homologação controlada, acrescente `--dispatch-id ID` para processar somente
+a fila selecionada, preservando pendentes de outras filas.
 
 O ritmo padrão é 30 mensagens/minuto, configurável entre 1 e 120. O ritmo fica
 persistido entre execuções. Um bloqueio de processo no mesmo diretório do SQLite

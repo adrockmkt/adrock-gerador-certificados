@@ -83,11 +83,13 @@ def recover_abandoned(app, now):
         return len(rows)
 
 
-def reserve(app, now, interval, sender, reply_to, transport):
+def reserve(app, now, interval, sender, reply_to, transport, dispatch_id=None):
     with app.extensions['db_sessionmaker']() as db:
         lock_writes(db)
-        delivery = db.scalar(select(EmailDelivery).where(EmailDelivery.status == 'pending',
-                             EmailDelivery.next_attempt_at <= now).order_by(EmailDelivery.id).limit(1))
+        query = select(EmailDelivery).where(EmailDelivery.status == 'pending', EmailDelivery.next_attempt_at <= now)
+        if dispatch_id is not None:
+            query = query.where(EmailDelivery.dispatch_id == dispatch_id)
+        delivery = db.scalar(query.order_by(EmailDelivery.id).limit(1))
         if delivery is None:
             return None, 0
         pacing = db.get(EmailWorkerState, 1)
@@ -130,7 +132,7 @@ def finish(app, delivery_id, attempt_id, outcome, code, now):
         return delivery.status
 
 
-def run_worker(app, *, transport=None, limit=500, allow_real=False, now=time.time, sleep=time.sleep):
+def run_worker(app, *, transport=None, limit=500, allow_real=False, dispatch_id=None, now=time.time, sleep=time.sleep):
     if not 1 <= limit <= 500:
         raise ValueError('O limite deve estar entre 1 e 500 mensagens por execução.')
     rate = int(app.config.get('EMAIL_RATE_PER_MINUTE', 30))
@@ -152,7 +154,7 @@ def run_worker(app, *, transport=None, limit=500, allow_real=False, now=time.tim
         results['recovered_uncertain'] = recover_abandoned(app, now())
         processed = 0
         while processed < limit:
-            reserved, wait = reserve(app, now(), 60 / rate, sender, reply_to, name)
+            reserved, wait = reserve(app, now(), 60 / rate, sender, reply_to, name, dispatch_id)
             if wait:
                 sleep(wait)
                 continue

@@ -7,30 +7,29 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-service=gerador-certificados.service
-archive_dir=/var/backups/gerador-certificados
-data_dir=/var/lib/gerador-certificados
+archive_dir=${CERTGEN_ARCHIVE_DIR:-/var/backups/gerador-certificados}
+data_dir=${CERTGEN_DATA_DIR:-/var/lib/gerador-certificados}
+app_dir=${CERTGEN_APP_DIR:-/home/adrock/apps/gerador-certificados}
 install -d -m 0700 -o root -g root "$archive_dir"
 test -f "$data_dir/certificates.sqlite3"
 
-was_active=0
-if systemctl is-active --quiet "$service"; then
-    was_active=1
-    systemctl stop "$service"
-fi
+active_units=()
+active_count=0
 restore_service() {
-    if [ "$was_active" -eq 1 ]; then
-        systemctl start "$service"
-    fi
+    for (( index=active_count-1; index>=0; index-- )); do
+        systemctl start "${active_units[$index]}"
+    done
 }
 trap restore_service EXIT
+for service in gerador-certificados-email.timer gerador-certificados-email.service gerador-certificados.service; do
+    if systemctl is-active --quiet "$service"; then
+        active_units+=("$service")
+        active_count=$((active_count + 1))
+        systemctl stop "$service"
+    fi
+done
 
-stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-temp_archive="$(mktemp "$archive_dir/.backup-XXXXXXXX")"
-tar -C /var/lib -czf "$temp_archive" gerador-certificados
-tar -tzf "$temp_archive" >/dev/null
-archive="$archive_dir/backup-$stamp.tar.gz"
-mv "$temp_archive" "$archive"
-chmod 0600 "$archive"
+"$app_dir/.venv/bin/python" \
+    "$app_dir/app/backup.py" archive \
+    --data-dir "$data_dir" --archive-dir "$archive_dir"
 find "$archive_dir" -maxdepth 1 -type f -name 'backup-*.tar.gz' -mtime +14 -delete
-echo "Backup criado: $archive"

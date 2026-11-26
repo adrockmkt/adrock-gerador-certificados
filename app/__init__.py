@@ -83,11 +83,12 @@ def create_app(test_config=None):
     @app.cli.command('process-email-queue')
     @click.option('--limit', default=500, type=click.IntRange(1, 500))
     @click.option('--allow-real', is_flag=True, help='Autorize SMTP somente após homologação do remetente.')
-    def process_email_queue_command(limit, allow_real):
+    @click.option('--dispatch-id', type=click.IntRange(1), help='Processe somente esta fila, para homologação controlada.')
+    def process_email_queue_command(limit, allow_real, dispatch_id):
         from app.email_dispatches.worker import run_worker
         import json
         try:
-            result = run_worker(app, limit=limit, allow_real=allow_real)
+            result = run_worker(app, limit=limit, allow_real=allow_real, dispatch_id=dispatch_id)
         except ValueError as exc:
             raise click.ClickException(str(exc)) from exc
         click.echo(json.dumps(result, sort_keys=True))
