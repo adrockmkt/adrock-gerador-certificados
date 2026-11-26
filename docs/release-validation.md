@@ -108,3 +108,28 @@ plano como certgen, respeitando o ritmo e os bloqueios já testados. ExecConditi
 exige SMTP e envio habilitado; nenhuma senha fica nos argumentos ou no Git. Antes
 de habilitar, confirmar que não há pendentes antigos sem revisão. Backup e
 atualização também reconhecem worker oneshot em estado activating.
+
+## Encerramento da validação DigitalOcean
+
+- Revisão de código `0e5b964`: suíte completa na instalação passou com 115 testes
+  em 304,595 segundos. Lote de 500 levou 46,81 segundos de execução, conferindo
+  cada destinatário e o conteúdo do PDF anexo; 998 segundos de relógio simulado,
+  zero e-mails reais nessa suíte. Os mesmos 115 testes já passaram localmente.
+- Unidades systemd instaladas e verificadas. O journal confirmou que a condição
+  impede processamento quando SMTP está desabilitado. Durante a parada coordenada,
+  uma condição em execução recebeu TERM; a execução seguinte foi bloqueada
+  normalmente. Nenhuma mensagem pendente ou em processamento no banco.
+- Backup executado com timer de e-mails iniciado: painel e timer foram retomados.
+  Restauração do arquivo mais recente em diretório novo: integridade ok, 23 entradas
+  verificadas, arquivo privado 0600; cópia temporária removida após conferência.
+- Login público `/gerador-certificados/login`: HTTPS 200; painel sem sessão: 302.
+  Serviço web e timer diário de backup ativos. O timer de envio foi parado após
+  a verificação e o ambiente permanece `simulated`/envio desabilitado.
+- Revisão do diff operacional e documental: APROVAR. Sem nova dependência,
+  credenciais/dados pessoais no Git ou alteração na AWS. A sincronização final
+  acrescenta apenas documentação ao código testado, sem reiniciar os serviços.
+
+Pendências: autorização para disparos gerais, destino de backup externo, canal de
+alerta, retenção de certificados, arte final e teste Outlook. Um único recebimento
+Gmail não comprova entregabilidade de um lote ou compatibilidade com outros leitores.
+Continuidade registrada em [handoff](handoffs/HANDOFF-2026-11-26-01.md).

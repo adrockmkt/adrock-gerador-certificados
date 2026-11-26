@@ -44,8 +44,8 @@ Imagens e links devem usar HTTPS completo e não podem conter variáveis. As
 imagens recebidas na pasta do ZIP serão publicadas pela equipe na implantação,
 com os caminhos ajustados antes de colar o HTML; não há extração automática de ZIP.
 Imagens ficam bloqueadas na prévia isolada para evitar rastreamento. A aparência
-com as imagens e a compatibilidade nos leitores de e-mail serão homologadas
-quando o transporte de envio for implementado. Nenhuma mensagem é enviada nesta etapa.
+com as imagens e a compatibilidade nos leitores de e-mail dependem de homologação
+com a arte final. Salvar ou visualizar um modelo não envia mensagens.
 
 No detalhe do lote de certificados, abra **Preparar envio por e-mail ou consultar
 fila**. Selecione o modelo e os certificados disponíveis (ou use **Selecionar
@@ -54,7 +54,7 @@ cada pessoa, e confirme a fila. E-mails repetidos exigem confirmação adicional
 Revisões expiram em 30 minutos; alterações em destinatários, mensagens ou PDFs
 exigem nova conferência. Mensagens com e-mail ausente ou PDF indisponível são
 bloqueadas. Uma fila confirmada preserva destinatário, mensagem, nome de anexo e
-hash do PDF; o futuro worker deverá conferir esse hash antes de anexar.
+hash do PDF; o worker confere esse hash antes de anexar.
 
 É possível preparar grupos separados do mesmo lote; certificados já incluídos
 não entram novamente, inclusive quando a confirmação é repetida ou simultânea.
@@ -108,8 +108,10 @@ deve respeitar a cota por segundo; a cota diária deve ser conferida no provedor
 `EMAIL_SMTP_AUTH_METHOD=auto` mantém a seleção normal do servidor. Para o Google
 Workspace desta instalação, o método `login` negocia o desafio LOGIN sem resposta
 inicial embutida. Ele só é usado se anunciado pelo servidor e sempre após TLS.
-Não há consulta automática de cotas via SMTP. Nenhum SMTP real foi acionado no
-desenvolvimento. Tentativas e ações administrativas ficam no histórico privado.
+Não há consulta automática de cotas via SMTP. Os testes automatizados não fazem
+envios reais; a homologação controlada na DigitalOcean está registrada em
+[docs/release-validation.md](docs/release-validation.md).
+Tentativas e ações administrativas ficam no histórico privado.
 Remetente, Reply-To e Message-ID são registrados na primeira tentativa e mantidos
 nas repetições automáticas; uma retomada manual inicia novo ciclo com a configuração
 vigente. Dados sensíveis e respostas brutas do SMTP não são registrados em logs.
