@@ -6,7 +6,7 @@ A interface segue a linguagem visual **Ad Rock Console UI** do projeto organizac
 
 ## Estado atual
 
-O fluxo está implementado: login, clientes e eventos, upload privado de template, editor visual, prévia PDF, importação CSV com revisão e geração de lotes. O PDF real da FIEP foi recebido e usado na conferência visual local. Há 63 testes automatizados. A aplicação está publicada em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/).
+O fluxo está implementado: login, clientes e eventos, upload privado de template, editor visual, prévia PDF, importação CSV com revisão e geração de lotes. O PDF real da FIEP foi recebido e usado na conferência visual local. A evolução local inclui modelos HTML, revisão de destinatários e processamento de e-mails com simulação por padrão e SMTP protegido por habilitação explícita. Há 106 testes automatizados. A versão em produção está publicada em [mobiledelivery.com.br/gerador-certificados/](https://mobiledelivery.com.br/gerador-certificados/); as melhorias locais ainda não foram implantadas.
 
 ## Instalação local
 
@@ -60,10 +60,47 @@ hash do PDF; o futuro worker deverá conferir esse hash antes de anexar.
 não entram novamente, inclusive quando a confirmação é repetida ou simultânea.
 O histórico é privado e permite cancelar pendentes. Cancelar não autoriza nova
 inclusão automática; o reenvio controlado será tratado junto ao worker.
-Nesta versão a fila não envia mensagens. Exclusões são bloqueadas enquanto
+Por padrão, a fila é processada em modo simulado, sem conexão de e-mail. Exclusões são bloqueadas enquanto
 houver mensagens pendentes, em processamento ou com resultado incerto; cancelar
 os pendentes libera sua exclusão. Excluir cliente/evento/lote/certificado também
 remove o histórico correspondente quando não há impedimentos.
+
+### Processamento da fila
+
+Execute no ambiente da instalação `python -m flask --app app process-email-queue
+--limit 500`. O padrão `EMAIL_TRANSPORT=simulated` valida a mensagem MIME e seu
+PDF, registra a tentativa como **Simulado (não enviado)** e não grava arquivos de
+mensagem nem imprime destinatários. A simulação não é marcada como aceita nem é
+convertida automaticamente em envio real. **Retomar esta mensagem** permite
+colocá-la novamente na fila após conferência, mantendo o histórico anterior.
+
+O ritmo padrão é 30 mensagens/minuto, configurável entre 1 e 120. O ritmo fica
+persistido entre execuções. Um bloqueio de processo no mesmo diretório do SQLite
+impede dois workers de enviarem simultaneamente; não remova o arquivo `.email-worker.lock`.
+Use banco e disco locais, não NFS, e não misture instalações com o mesmo banco.
+A execução termina quando não há pendentes elegíveis ou atinge o limite. Para
+processamento contínuo, o serviço/timer deve invocar o comando periodicamente
+(a configuração no servidor será feita apenas no deploy autorizado).
+
+Recusas temporárias permitem até três tentativas por ciclo, com esperas de 60 e
+120 segundos; novas execuções retomam as elegíveis. Falhas definitivas exigem
+ação manual. Um processo interrompido ou uma conexão perdida durante o envio
+resulta em **Resultado incerto**, sem repetição automática: confira o identificador
+no provedor e registre se a mensagem foi aceita ou comprovadamente não aceita.
+Somente após confirmar não aceitação será possível autorizar nova tentativa.
+O Message-ID auxilia a investigação, mas não garante deduplicação pelo provedor.
+
+Antes de qualquer envio real, configure o remetente, autenticação do domínio,
+cotas no provedor e variáveis SMTP de [.env.example](.env.example). São necessários
+TLS (STARTTLS ou TLS direto), credenciais próprias, `EMAIL_TRANSPORT=smtp`,
+`EMAIL_SEND_ENABLED=1` e a opção `--allow-real`. Nunca desative a validação de
+certificado TLS. Não habilite sem autorização e homologação. O limite por minuto
+deve respeitar a cota por segundo; a cota diária deve ser conferida no provedor.
+Não há consulta automática de cotas via SMTP. Nenhum SMTP real foi acionado no
+desenvolvimento. Tentativas e ações administrativas ficam no histórico privado.
+Remetente, Reply-To e Message-ID são registrados na primeira tentativa e mantidos
+nas repetições automáticas; uma retomada manual inicia novo ciclo com a configuração
+vigente. Dados sensíveis e respostas brutas do SMTP não são registrados em logs.
 
 Para atualizar um banco SQLite existente, pare a aplicação e os processos de
 trabalho, faça backup do banco e dos arquivos privados e execute no mesmo ambiente
@@ -75,6 +112,8 @@ validado e avaliação dos dados criados após a cópia. Instalações novas já
 a coluna e a tabela de modelos. A migração `002_email_templates` cria a tabela em
 instalações existentes; iniciar o app não altera mais um esquema já existente.
 A migração `003_email_dispatches` acrescenta filas e mensagens persistidas.
+A migração `004_email_worker` acrescenta controle de tentativas, histórico de ações
+e ritmo de processamento, preservando as mensagens já enfileiradas.
 Aplique e valide primeiro em cópia privada do banco, nunca no original.
 
 ## Uso

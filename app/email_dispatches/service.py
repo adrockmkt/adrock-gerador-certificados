@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 from app.certificates.names import certificate_filename
 from app.email_templates.content import render_email
 from app.imports.parser import clean_email
-from app.models import Certificate, EmailDelivery, EmailDispatch, Participant
+from app.models import Certificate, EmailAction, EmailAttempt, EmailDelivery, EmailDispatch, Participant
 
 ACTIVE = ('pending', 'processing', 'uncertain')
 
@@ -84,6 +84,9 @@ def discard_for_batches(db, batch_ids):
     dispatch_ids = select(EmailDispatch.id).where(EmailDispatch.batch_id.in_(batch_ids))
     if db.scalar(select(EmailDelivery.id).where(EmailDelivery.dispatch_id.in_(dispatch_ids), EmailDelivery.status.in_(ACTIVE)).limit(1)):
         raise ValueError('Há envios pendentes ou incertos. Cancele os pendentes e revise o histórico antes de excluir.')
+    delivery_ids = select(EmailDelivery.id).where(EmailDelivery.dispatch_id.in_(dispatch_ids))
+    db.execute(delete(EmailAttempt).where(EmailAttempt.delivery_id.in_(delivery_ids)))
+    db.execute(delete(EmailAction).where(EmailAction.delivery_id.in_(delivery_ids)))
     db.execute(delete(EmailDelivery).where(EmailDelivery.dispatch_id.in_(dispatch_ids)))
     db.execute(delete(EmailDispatch).where(EmailDispatch.batch_id.in_(batch_ids)))
 
@@ -93,4 +96,7 @@ def discard_for_certificate(db, certificate_id):
     if db.scalar(select(EmailDelivery.id).where(EmailDelivery.certificate_id == certificate_id,
                                              EmailDelivery.status.in_(ACTIVE)).limit(1)):
         raise ValueError('Este certificado possui envio pendente ou incerto. Revise o histórico antes de excluir.')
+    delivery_ids = select(EmailDelivery.id).where(EmailDelivery.certificate_id == certificate_id)
+    db.execute(delete(EmailAttempt).where(EmailAttempt.delivery_id.in_(delivery_ids)))
+    db.execute(delete(EmailAction).where(EmailAction.delivery_id.in_(delivery_ids)))
     db.execute(delete(EmailDelivery).where(EmailDelivery.certificate_id == certificate_id))

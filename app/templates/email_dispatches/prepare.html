@@ -4,7 +4,7 @@
 <h1>Preparar envio por e-mail</h1><p>{{ client.name }} · {{ event.title }} · Lote {{ batch.id }}</p>
 <p><a href="{{ url_for('certificates.batch_detail', batch_id=batch.id) }}">Voltar aos certificados</a></p>
 {% if dispatches %}<section class="panel"><h2>Filas já confirmadas</h2><ul>{% for dispatch in dispatches %}<li><a href="{{ url_for('email_dispatches.detail', dispatch_id=dispatch.id) }}">Fila {{ dispatch.id }} · {{ dispatch.template_name }}</a></li>{% endfor %}</ul></section>{% endif %}
-<section class="panel email-panel"><p>Selecione os certificados e um modelo deste cliente. Cada pessoa receberá somente o próprio PDF. A confirmação prepara a fila; o processamento de envio será habilitado em uma próxima etapa.</p>
+<section class="panel email-panel"><p>Selecione os certificados e um modelo deste cliente. Cada pessoa receberá somente o próprio PDF. A confirmação prepara a fila, que será processada separadamente. No modo simulado, não há envio real.</p>
 {% if templates %}<form method="post" action="{{ url_for('email_dispatches.review', batch_id=batch.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <label for="email-model">Modelo de e-mail</label><select id="email-model" name="template_id" required>{% for item in templates %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select>

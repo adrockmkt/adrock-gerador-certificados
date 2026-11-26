@@ -1,7 +1,7 @@
 """Explicit additive upgrades. Run with the application and workers stopped."""
 
 from sqlalchemy import inspect, text
-from app.models import Base, EmailTemplate, EmailDispatch, EmailDelivery
+from app.models import Base, EmailTemplate, EmailDispatch, EmailDelivery, EmailAttempt, EmailAction, EmailWorkerState
 
 
 def upgrade_database(engine):
@@ -24,3 +24,16 @@ def upgrade_database(engine):
             EmailDispatch.__table__.create(conn, checkfirst=True)
             EmailDelivery.__table__.create(conn, checkfirst=True)
             conn.execute(text("INSERT INTO schema_migrations (version) VALUES (:v)"), {"v": version})
+        version = '004_email_worker'
+        if not conn.execute(text('SELECT version FROM schema_migrations WHERE version=:v'), {'v': version}).first():
+            columns = {c['name'] for c in inspect(conn).get_columns('email_deliveries')}
+            additions = {
+                'attempts': 'INTEGER NOT NULL DEFAULT 0', 'cycle_attempts': 'INTEGER NOT NULL DEFAULT 0',
+                'next_attempt_at': 'FLOAT NOT NULL DEFAULT 0', 'sender': 'VARCHAR(254)',
+                'reply_to': 'VARCHAR(254)', 'message_id': 'VARCHAR(200)', 'last_error': 'VARCHAR(64)'}
+            for name, definition in additions.items():
+                if name not in columns:
+                    conn.execute(text(f'ALTER TABLE email_deliveries ADD COLUMN {name} {definition}'))
+            for model in (EmailAttempt, EmailAction, EmailWorkerState):
+                model.__table__.create(conn, checkfirst=True)
+            conn.execute(text('INSERT INTO schema_migrations (version) VALUES (:v)'), {'v': version})

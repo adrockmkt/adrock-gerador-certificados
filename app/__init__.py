@@ -35,6 +35,17 @@ def create_app(test_config=None):
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
         PERMANENT_SESSION_LIFETIME=timedelta(hours=1),
         MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+        EMAIL_TRANSPORT=os.environ.get('EMAIL_TRANSPORT', 'simulated'),
+        EMAIL_SEND_ENABLED=os.environ.get('EMAIL_SEND_ENABLED') == '1',
+        EMAIL_FROM=os.environ.get('EMAIL_FROM', ''),
+        EMAIL_REPLY_TO=os.environ.get('EMAIL_REPLY_TO', ''),
+        EMAIL_RATE_PER_MINUTE=os.environ.get('EMAIL_RATE_PER_MINUTE', '30'),
+        EMAIL_SMTP_HOST=os.environ.get('EMAIL_SMTP_HOST', ''),
+        EMAIL_SMTP_PORT=os.environ.get('EMAIL_SMTP_PORT', '587'),
+        EMAIL_SMTP_SECURITY=os.environ.get('EMAIL_SMTP_SECURITY', 'starttls'),
+        EMAIL_SMTP_USERNAME=os.environ.get('EMAIL_SMTP_USERNAME', ''),
+        EMAIL_SMTP_PASSWORD=os.environ.get('EMAIL_SMTP_PASSWORD', ''),
+        EMAIL_SMTP_TIMEOUT=os.environ.get('EMAIL_SMTP_TIMEOUT', '30'),
     )
     if test_config:
         app.config.update(test_config)
@@ -68,6 +79,18 @@ def create_app(test_config=None):
         except ValueError as exc:
             raise click.ClickException(str(exc)) from exc
         click.echo("Migrações aplicadas.")
+
+    @app.cli.command('process-email-queue')
+    @click.option('--limit', default=500, type=click.IntRange(1, 500))
+    @click.option('--allow-real', is_flag=True, help='Autorize SMTP somente após homologação do remetente.')
+    def process_email_queue_command(limit, allow_real):
+        from app.email_dispatches.worker import run_worker
+        import json
+        try:
+            result = run_worker(app, limit=limit, allow_real=allow_real)
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo(json.dumps(result, sort_keys=True))
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(clients_bp)

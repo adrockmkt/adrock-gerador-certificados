@@ -5,9 +5,23 @@
 <p><a href="{{ url_for('certificates.batch_detail', batch_id=dispatch.batch_id) }}">Voltar ao lote de certificados</a></p>
 <section class="panel email-panel">
 <p>{% for status, count in counts.items() %}{{ labels.get(status, status) }}: {{ count }}{{ ' · ' if not loop.last else '' }}{% endfor %}</p>
-<p>Aceito pelo serviço não significa entregue na caixa de entrada. Nesta etapa local, a fila está preparada e nenhum e-mail é enviado.</p>
+<p>Aceito pelo serviço não significa entregue na caixa de entrada. {% if simulated %}O modo atual é simulado: nenhuma mensagem é enviada.{% else %}O envio real depende da habilitação do remetente e do início do processamento autorizado.{% endif %}</p>
 {% for delivery in deliveries %}<details class="dispatch-message"><summary>{{ delivery.recipient_name }} · {{ delivery.recipient }} · {{ labels.get(delivery.status, delivery.status) }}</summary>
-<p>Certificado #{{ delivery.certificate_id }} · {{ delivery.filename }}</p><p><strong>Assunto:</strong> {{ delivery.subject }}</p><pre class="email-source">{{ delivery.html }}</pre></details>{% endfor %}
+<p>Certificado #{{ delivery.certificate_id }} · {{ delivery.filename }}</p><p><strong>Assunto:</strong> {{ delivery.subject }}</p>
+<p>Tentativas registradas: {{ delivery.attempts }}</p>
+{% if delivery.last_error %}<p class="notice">{{ errors.get(delivery.last_error, 'O envio precisa de revisão.') }}</p>{% endif %}
+{% if attempts.get(delivery.id) %}<ul>{% for attempt in attempts[delivery.id] %}<li>Tentativa {{ attempt.number }} · {{ 'Simulação' if attempt.transport == 'simulated' else 'Serviço de e-mail' }} · {{ labels.get(attempt.status, attempt.status) }} · {{ attempt.started_at|email_time }}{% if attempt.sender %}<br>Remetente: {{ attempt.sender }}{% endif %}{% if attempt.message_id %}<br>Identificador para consulta no provedor: <code>{{ attempt.message_id }}</code>{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if actions.get(delivery.id) %}<ul>{% for action in actions[delivery.id] %}<li>{{ action_labels.get(action.action, 'Ação administrativa registrada') }} · {{ action.created_at|email_time }}</li>{% endfor %}</ul>{% endif %}
+{% if delivery.status in ['failed', 'cancelled', 'simulated'] %}
+<form method="post" action="{{ url_for('email_dispatches.retry', delivery_id=delivery.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label class="confirm-label"><input type="checkbox" name="confirm" value="yes" required> Revisei a mensagem e autorizo uma nova tentativa usando o conteúdo e o PDF já conferidos.</label><button type="submit">Retomar esta mensagem</button></form>
+{% elif delivery.status == 'uncertain' %}
+<p class="notice">Não tente reenviar antes de consultar o provedor: a mensagem pode ter sido aceita. Se não houver confirmação, mantenha o resultado incerto.</p>
+<form method="post" action="{{ url_for('email_dispatches.resolve', delivery_id=delivery.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="outcome-{{ delivery.id }}">Resultado confirmado no provedor</label><select id="outcome-{{ delivery.id }}" name="outcome" required><option value="" selected disabled>Selecione após conferir</option><option value="accepted">Mensagem aceita pelo provedor</option><option value="failed">Confirmado que não foi aceita</option></select>
+<label class="confirm-label"><input type="checkbox" name="confirm" value="yes" required> Consultei o provedor e confirmo este resultado. Estou ciente do risco de duplicação se a informação estiver incorreta.</label><button type="submit">Registrar resultado</button></form>
+{% endif %}
+<details><summary>Conteúdo HTML registrado</summary><pre class="email-source">{{ delivery.html }}</pre></details></details>{% endfor %}
 {% if counts.get('pending') %}<form method="post" action="{{ url_for('email_dispatches.cancel', dispatch_id=dispatch.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label class="confirm-label"><input type="checkbox" name="confirm" value="yes" required> Cancelar todas as mensagens que ainda estão pendentes.</label>
 <button type="submit">Cancelar pendentes</button></form>{% endif %}

@@ -107,8 +107,36 @@ Cada etapa exige testes, revisão do diff e checkpoint antes da próxima.
   existentes. Cancelar pendentes libera as respectivas exclusões.
 - Migração `003_email_dispatches` cria filas e mensagens. Nenhuma configuração
   de provedor ou envio real nesta etapa. Modelo HTML e SMTP Porvir aguardam cliente.
-- Próxima etapa: worker e transporte simulado/SMTP, retentativas limitadas,
-  controle de ritmo e tratamento de resultados incertos.
+- Etapa 4 implementada: comando `process-email-queue`, padrão simulado sem
+  sockets/arquivos de mensagens, transporte SMTP TLS opcional (sem chamadas
+  externas no desenvolvimento), texto simples + HTML + PDF individual em MIME.
+  Texto/HTML usam quoted-printable para preservar acentos sem depender de
+  SMTPUTF8/8BITMIME; anexos usam base64. Destinatários continuam ASCII.
+- PDF efetivamente anexado é lido uma vez com limite de 15 MiB e seu SHA-256
+  comparado ao snapshot. Falhas de leitura, troca de arquivo ou cabeçalhos
+  inválidos impedem o envio. Mensagens grandes/limites do provedor precisam ser
+  validados na homologação; a cota diária não é consultável pelo adaptador SMTP.
+- Ritmo global persistido, padrão 30/min (1–120 configurável), limite de até 500
+  por execução. Worker exclusivo por bloqueio de arquivo local com `flock`,
+  mantido durante toda a execução. Bancos/discos de rede não são suportados.
+- Tentativa reservada e persistida antes da rede; interrupção deixa registro
+  processing. Ao obter exclusividade após reinício, o worker muda reservas
+  abandonadas para uncertain, nunca para pending. Timeout/desconexão durante
+  transmissão também exige revisão. QUIT falho após aceitação não provoca retry.
+- Recusas 4xx conhecidas: até 3 tentativas por ciclo com 60/120 segundos de
+  intervalo, sujeitas às próximas invocações do comando. Erros definitivos
+  exigem ação manual; falha de autenticação/TLS interrompe a execução atual.
+- Painel registra tentativas (transporte, remetente, identificador, horário,
+  resultado) e ações administrativas. Cancelamento, retomada e resolução de
+  resultado incerto são confirmados e auditados. Accepted não pode ser
+  reenviado pelo botão de retomada; uncertain exige consulta prévia ao provedor.
+- Remetente/Reply-To/Message-ID preservados durante retry automático; retomada
+  manual usa configuração vigente e mantém o histórico anterior. Simulado não
+  significa aceito e exige retomada explícita antes de SMTP real.
+- Migração `004_email_worker` preserva snapshots existentes e cria tentativas,
+  ações e ritmo global. Atualizações de banco somente por comando explícito.
+- Próxima etapa: backup consistente, restauração, retenção e runbooks de instalação.
+  Envio de teste real e validação Gmail/Outlook ficam na homologação autorizada.
 - Verificação da etapa 3 em 26/11/2026: 91 testes passaram. Cobertura nova:
   snapshot, anexo por ID/hash, confirmações simultâneas, seleções sobrepostas,
   grupos restantes do mesmo lote, revisão expirada/adulterada, alteração de
@@ -123,6 +151,23 @@ Cada etapa exige testes, revisão do diff e checkpoint antes da próxima.
   incerto não deve ser reenviado automaticamente. Não há garantia de entrega
   exatamente uma vez pelo SMTP. Medição de 500 mensagens e validação Gmail/Outlook
   pertencem à homologação; backups e provedor seguem nas etapas 4/5.
+- Verificação da etapa 4 em 26/11/2026: 106 testes passaram. Cobertura nova:
+  bytes MIME com acentos/To/PDF corretos, bloqueio de PDF alterado, simulação
+  distinta de aceitação, limite de tentativas, desconexão durante DATA, falha de
+  QUIT após aceitação, TLS antes da autenticação, identificação preservada em
+  retry automático, bloqueio de worker concorrente e ritmo persistido, interrupção
+  real simulada por KeyboardInterrupt após reserva, resolução manual, retomada,
+  limpeza de histórico e migração repetida de fila legada. Testes SMTP usam
+  adaptadores de rede substituídos: nenhum servidor SMTP real foi conectado.
+- Navegador: histórico mostrou duas mensagens simuladas, tentativa/remetente/ID
+  corretos e retomada explícita devolveu somente a mensagem escolhida a pending.
+  Servidor temporário encerrado. `git diff --check` sem problemas; review local:
+  APROVAR. Nenhuma credencial real, dependência nova, deploy ou dado real alterado.
+- Limites operacionais: Linux/macOS, SQLite/disco local, cotas do provedor e
+  autenticação de domínio ainda precisam de validação no ambiente final. Não há
+  promessa de chegada à caixa de entrada nem deduplicação garantida no SMTP.
+  Fontes consultadas: https://docs.python.org/3/library/smtplib.html e
+  https://docs.python.org/3/library/email.message.html .
 - Verificação de 26/11/2026: suíte original com 63 testes passou antes da mudança;
   suíte final com 69 testes passou (`.venv/bin/python -m unittest discover -s tests -q`).
   Testes de migração e mapeamento falharam antes da implementação e passaram

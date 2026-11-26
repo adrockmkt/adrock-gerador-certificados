@@ -1,6 +1,9 @@
-from collections import Counter
+from collections import Counter, defaultdict
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
-from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import select, update
 
@@ -8,11 +11,27 @@ from app.auth.routes import login_required, require_csrf
 from app.email_dispatches.service import duplicate_count, lock_writes, pdf_fingerprint, prepare_messages, review_fingerprint
 from app.imports.parser import clean_email
 from app.email_templates.content import preview_document
-from app.models import Certificate, Client, EmailDelivery, EmailDispatch, EmailTemplate, Event, GenerationBatch, Participant
+from app.models import Certificate, Client, EmailAction, EmailAttempt, EmailDelivery, EmailDispatch, EmailTemplate, Event, GenerationBatch, Participant
 
 email_dispatches_bp = Blueprint('email_dispatches', __name__)
 LABELS = {'pending': 'Pendente', 'cancelled': 'Cancelado', 'processing': 'Em processamento',
-          'accepted': 'Aceito pelo serviço', 'failed': 'Falha', 'uncertain': 'Resultado incerto'}
+          'accepted': 'Aceito pelo serviço', 'failed': 'Falha', 'uncertain': 'Resultado incerto',
+          'simulated': 'Simulado (não enviado)', 'temporary': 'Recusa temporária', 'permanent': 'Falha definitiva'}
+ERRORS = {'invalid_attachment_or_message': 'PDF alterado/indisponível ou mensagem inválida. Confira antes de tentar novamente.',
+          'temporary_refusal': 'Recusa temporária do serviço.', 'recipient_refused': 'O serviço recusou o destinatário.',
+          'smtp_refused': 'O serviço recusou a mensagem.', 'authentication_failed': 'Falha de autenticação no serviço. Revise a configuração.',
+          'tls_or_protocol_error': 'Falha na conexão segura. Revise a configuração.',
+          'connection_failed': 'Não foi possível conectar ao serviço.', 'connection_lost': 'A conexão caiu durante o envio. Consulte o provedor.',
+          'worker_interrupted': 'O processamento foi interrompido. Consulte o provedor antes de reenviar.',
+          'unexpected_transport_error': 'O resultado não pôde ser confirmado. Consulte o provedor.'}
+ACTION_LABELS = {'retry_failed': 'Nova tentativa autorizada após falha', 'retry_cancelled': 'Retomada autorizada após cancelamento',
+                 'retry_simulated': 'Retomada autorizada após simulação', 'resolve_failed': 'Operador confirmou não aceitação no provedor',
+                 'resolve_accepted': 'Operador confirmou aceitação no provedor', 'cancel_pending': 'Cancelamento de pendente autorizado'}
+
+
+@email_dispatches_bp.app_template_filter('email_time')
+def email_time(timestamp):
+    return datetime.fromtimestamp(timestamp, ZoneInfo('America/Sao_Paulo')).strftime('%d/%m/%Y %H:%M:%S')
 
 
 def signer():
@@ -128,8 +147,17 @@ def detail(dispatch_id):
         if dispatch is None:
             abort(404)
         deliveries = db.scalars(select(EmailDelivery).where(EmailDelivery.dispatch_id == dispatch_id).order_by(EmailDelivery.id)).all()
+        attempts = defaultdict(list)
+        actions = defaultdict(list)
+        ids = [d.id for d in deliveries]
+        for attempt in db.scalars(select(EmailAttempt).where(EmailAttempt.delivery_id.in_(ids)).order_by(EmailAttempt.id)):
+            attempts[attempt.delivery_id].append(attempt)
+        for action in db.scalars(select(EmailAction).where(EmailAction.delivery_id.in_(ids)).order_by(EmailAction.id)):
+            actions[action.delivery_id].append(action)
     return render_template('email_dispatches/detail.html', dispatch=dispatch, deliveries=deliveries,
-                           labels=LABELS, counts=Counter(d.status for d in deliveries))
+                           labels=LABELS, counts=Counter(d.status for d in deliveries), attempts=attempts, actions=actions,
+                           errors=ERRORS, action_labels=ACTION_LABELS,
+                           simulated=current_app.config.get('EMAIL_TRANSPORT', 'simulated') == 'simulated')
 
 
 @email_dispatches_bp.post('/email-dispatches/<int:dispatch_id>/cancel')
@@ -142,6 +170,52 @@ def cancel(dispatch_id):
         lock_writes(db)
         if db.get(EmailDispatch, dispatch_id) is None:
             abort(404)
+        pending_ids = db.scalars(select(EmailDelivery.id).where(EmailDelivery.dispatch_id == dispatch_id, EmailDelivery.status == 'pending')).all()
+        for delivery_id in pending_ids:
+            db.add(EmailAction(delivery_id=delivery_id, actor_id=session['admin_id'], action='cancel_pending', created_at=time.time()))
         db.execute(update(EmailDelivery).where(EmailDelivery.dispatch_id == dispatch_id, EmailDelivery.status == 'pending').values(status='cancelled'))
         db.commit()
+    return redirect(url_for('email_dispatches.detail', dispatch_id=dispatch_id))
+
+
+@email_dispatches_bp.post('/email-deliveries/<int:delivery_id>/retry')
+@login_required
+def retry(delivery_id):
+    require_csrf()
+    if request.form.get('confirm') != 'yes':
+        abort(400, description='Confirme a nova tentativa.')
+    with current_app.extensions['db_sessionmaker']() as db:
+        lock_writes(db)
+        delivery = db.get(EmailDelivery, delivery_id)
+        if delivery is None:
+            abort(404)
+        if delivery.status not in ('failed', 'cancelled', 'simulated'):
+            abort(409, description='Só é possível retomar falhas, cancelados ou simulações. Resolva resultados incertos antes.')
+        db.add(EmailAction(delivery_id=delivery.id, actor_id=session['admin_id'], action='retry_' + delivery.status, created_at=time.time()))
+        delivery.status, delivery.cycle_attempts, delivery.next_attempt_at = 'pending', 0, 0
+        delivery.sender = delivery.reply_to = delivery.message_id = delivery.last_error = None
+        db.commit()
+        dispatch_id = delivery.dispatch_id
+    return redirect(url_for('email_dispatches.detail', dispatch_id=dispatch_id))
+
+
+@email_dispatches_bp.post('/email-deliveries/<int:delivery_id>/resolve')
+@login_required
+def resolve(delivery_id):
+    require_csrf()
+    outcome = request.form.get('outcome')
+    if request.form.get('confirm') != 'yes' or outcome not in ('accepted', 'failed'):
+        abort(400, description='Confira o resultado no provedor e confirme a resolução.')
+    with current_app.extensions['db_sessionmaker']() as db:
+        lock_writes(db)
+        delivery = db.get(EmailDelivery, delivery_id)
+        if delivery is None:
+            abort(404)
+        if delivery.status != 'uncertain':
+            abort(409, description='Esta mensagem não está com resultado incerto.')
+        delivery.status = outcome
+        delivery.last_error = None
+        db.add(EmailAction(delivery_id=delivery.id, actor_id=session['admin_id'], action='resolve_' + outcome, created_at=time.time()))
+        db.commit()
+        dispatch_id = delivery.dispatch_id
     return redirect(url_for('email_dispatches.detail', dispatch_id=dispatch_id))

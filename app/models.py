@@ -149,6 +149,43 @@ class EmailDelivery(Base):
     filename: Mapped[str] = mapped_column(String(250), nullable=False)
     pdf_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cycle_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    sender: Mapped[Optional[str]] = mapped_column(String(254), nullable=True)
+    reply_to: Mapped[Optional[str]] = mapped_column(String(254), nullable=True)
+    message_id: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    last_error: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+
+class EmailAttempt(Base):
+    __tablename__ = 'email_attempts'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    delivery_id: Mapped[int] = mapped_column(ForeignKey('email_deliveries.id'), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    transport: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    sender: Mapped[Optional[str]] = mapped_column(String(254), nullable=True)
+    reply_to: Mapped[Optional[str]] = mapped_column(String(254), nullable=True)
+    message_id: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    started_at: Mapped[float] = mapped_column(Float, nullable=False)
+    finished_at: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    error_code: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+
+class EmailAction(Base):
+    __tablename__ = 'email_actions'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    delivery_id: Mapped[int] = mapped_column(ForeignKey('email_deliveries.id'), nullable=False)
+    actor_id: Mapped[int] = mapped_column(ForeignKey('admins.id'), nullable=False)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class EmailWorkerState(Base):
+    __tablename__ = 'email_worker_state'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    next_at: Mapped[float] = mapped_column(Float, nullable=False, default=0)
 
 
 def utc_now():
